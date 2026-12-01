@@ -259,7 +259,7 @@ public class InicioFragment extends Fragment {
 
     private void mostrarEditorRangos() {
         HuertoSnapshot actual = viewModel.getHuertoActual().getValue();
-        if (actual == null || actual.perfil == null) return;
+        if (actual == null) return;
         PerfilCultivo p = actual.perfil;
         String[] etiquetas = {"pH mínimo", "pH máximo", "EC mínima (mS/cm)", "EC máxima (mS/cm)",
                 "Temperatura del agua mínima (°C)", "Temperatura del agua máxima (°C)",
@@ -446,10 +446,9 @@ public class InicioFragment extends Fragment {
                     String sufijo = getString(a.automatica
                             ? R.string.alerta_auto_sufijo
                             : R.string.alerta_manual_sufijo);
-                    String nivelTexto = a.nivel == null ? "" : a.nivel.toUpperCase(Locale.getDefault());
                     sb.append(String.format(Locale.getDefault(), getString(R.string.alerta_formato),
                             formatearNombreVariable(a.variable),
-                            nivelTexto,
+                            a.nivel.toUpperCase(Locale.getDefault()),
                             a.valor,
                             obtenerAccionAlerta(a),
                             sufijo));
@@ -499,55 +498,34 @@ public class InicioFragment extends Fragment {
         tvRangoPh.setText(String.format(Locale.getDefault(), getString(R.string.formato_rango_ph), p.phMin, p.phMax));
         tvRangoEc.setText(String.format(Locale.getDefault(), getString(R.string.formato_rango_ec), p.ecMin, p.ecMax));
 
-        Double aireVal = huerto.v.get("temp_ambiente");
-        Double humVal = huerto.v.get("humedad");
-        Double aguaVal = huerto.v.get("temp_agua");
-        Double phVal = huerto.v.get("ph");
-        Double ecVal = huerto.v.get("ec");
-        Double luxVal = huerto.v.get("lux");
-        Double nivelVal = huerto.v.get("nivel_agua");
+        double aire = huerto.v.get("temp_ambiente");
+        double hum = huerto.v.get("humedad");
+        double agua = huerto.v.get("temp_agua");
+        double ph = huerto.v.get("ph");
+        double ec = huerto.v.get("ec");
+        double lux = huerto.v.get("lux");
+        double nivel = huerto.v.get("nivel_agua");
 
-        if (aireVal != null) {
-            double aire = aireVal;
-            tvTempAire.setText(String.format(Locale.getDefault(), getString(R.string.formato_temperatura), aire));
-            pintarValor(tvTempAire, aire < p.aireMin || aire > p.aireMax);
-        }
+        tvTempAire.setText(String.format(Locale.getDefault(), getString(R.string.formato_temperatura), aire));
+        pintarValor(tvTempAire, aire < p.aireMin || aire > p.aireMax);
 
-        if (humVal != null) {
-            double hum = humVal;
-            tvHumedad.setText(String.format(Locale.getDefault(), getString(R.string.formato_porcentaje), hum));
-        }
+        tvHumedad.setText(String.format(Locale.getDefault(), getString(R.string.formato_porcentaje), hum));
 
-        if (aguaVal != null) {
-            double agua = aguaVal;
-            tvTempAgua.setText(String.format(Locale.getDefault(), getString(R.string.formato_temperatura), agua));
-            pintarValor(tvTempAgua, agua < p.tempAguaMin || agua > p.tempAguaMax);
-        }
+        tvTempAgua.setText(String.format(Locale.getDefault(), getString(R.string.formato_temperatura), agua));
+        pintarValor(tvTempAgua, agua < p.tempAguaMin || agua > p.tempAguaMax);
 
-        if (phVal != null) {
-            double ph = phVal;
-            tvPh.setText(String.format(Locale.getDefault(), getString(R.string.formato_ph), ph));
-            pintarValor(tvPh, ph < p.phMin || ph > p.phMax);
-        }
+        tvPh.setText(String.format(Locale.getDefault(), getString(R.string.formato_ph), ph));
+        pintarValor(tvPh, ph < p.phMin || ph > p.phMax);
 
-        if (ecVal != null) {
-            double ec = ecVal;
-            tvEc.setText(String.format(Locale.getDefault(), getString(R.string.formato_ec), ec));
-            pintarValor(tvEc, ec < p.ecMin || ec > p.ecMax);
-        }
+        tvEc.setText(String.format(Locale.getDefault(), getString(R.string.formato_ec), ec));
+        pintarValor(tvEc, ec < p.ecMin || ec > p.ecMax);
 
-        if (luxVal != null) {
-            double lux = luxVal;
-            tvLux.setText(String.format(Locale.getDefault(), getString(R.string.formato_lux), lux));
-            pintarValor(tvLux, lux < Huerto.LUX_LED_ON);
-        }
+        tvLux.setText(String.format(Locale.getDefault(), getString(R.string.formato_lux), lux));
+        pintarValor(tvLux, lux < Huerto.LUX_LED_ON);
 
-        if (nivelVal != null) {
-            double nivel = nivelVal;
-            tvNivel.setText(String.format(Locale.getDefault(), getString(R.string.formato_porcentaje), nivel));
-            pintarValor(tvNivel, nivel < Huerto.NIVEL_BAJO);
-            actualizarIndicadoresSistema(huerto, nivel);
-        }
+        tvNivel.setText(String.format(Locale.getDefault(), getString(R.string.formato_porcentaje), nivel));
+        pintarValor(tvNivel, nivel < Huerto.NIVEL_BAJO);
+        actualizarIndicadoresSistema(huerto, nivel);
     }
 
     private String formatearNombreVariable(String raw) {
@@ -564,7 +542,6 @@ public class InicioFragment extends Fragment {
     }
 
     private String nombreCultivoLocalizado(PerfilCultivo perfil) {
-        if (perfil == null || perfil.clave == null) return "";
         switch (perfil.clave) {
             case "guia": return getString(R.string.cultivo_guia);
             case "lechuga": return getString(R.string.cultivo_lechuga);

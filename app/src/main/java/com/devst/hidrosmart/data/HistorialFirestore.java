@@ -19,7 +19,13 @@ import java.util.concurrent.TimeUnit;
 
 public final class HistorialFirestore implements HistorialLocalDataSource {
     private static final String TAG = "HistorialFirestore";
-    private static final String COLECCION = "eventos_alerta";
+    private final String coleccion;
+
+    public HistorialFirestore(String coleccion) 
+    {
+        this.coleccion = coleccion;
+    }
+    
     private static final int LIMITE_LECTURA = 100;
     private static final long TIMEOUT_SEGUNDOS = 15;
 
@@ -57,9 +63,9 @@ public final class HistorialFirestore implements HistorialLocalDataSource {
             for (Map.Entry<String, Activa> entrada : activas.entrySet()) {
                 if (nuevas.containsKey(entrada.getKey())) continue;
                 EventoAlerta previa = entrada.getValue().evento;
-                lote.update(db.collection(COLECCION).document(entrada.getValue().docId),
+                lote.update(db.collection(coleccion).document(entrada.getValue().docId),
                         "activa", false);
-                lote.set(db.collection(COLECCION).document(),
+                lote.set(db.collection(coleccion).document(),
                         aMapa(previa, EventoAlerta.RESUELTA, false, ahoraTexto, marca++));
                 resultado.remove(entrada.getKey());
                 hayCambios = true;
@@ -69,7 +75,7 @@ public final class HistorialFirestore implements HistorialLocalDataSource {
             for (Map.Entry<String, EventoAlerta> entrada : nuevas.entrySet()) {
                 if (activas.containsKey(entrada.getKey())) continue;
                 EventoAlerta a = entrada.getValue();
-                DocumentReference ref = db.collection(COLECCION).document();
+                DocumentReference ref = db.collection(coleccion).document();
                 lote.set(ref, aMapa(a, EventoAlerta.ACTIVA, true, ahoraTexto, marca));
                 resultado.put(entrada.getKey(), new Activa(ref.getId(), new EventoAlerta(
                         marca, a.torre, a.cultivo, a.variable, a.nivel, a.valor, a.accion,
@@ -97,7 +103,7 @@ public final class HistorialFirestore implements HistorialLocalDataSource {
         int seguro = Math.max(1, Math.min(limite, LIMITE_LECTURA));
         if (cacheEventos == null) {
             try {
-                QuerySnapshot resultado = Tasks.await(db.collection(COLECCION)
+                QuerySnapshot resultado = Tasks.await(db.collection(coleccion)
                         .orderBy("creadoEn", Query.Direction.DESCENDING)
                         .limit(LIMITE_LECTURA).get(), TIMEOUT_SEGUNDOS, TimeUnit.SECONDS);
                 List<EventoAlerta> lista = new ArrayList<>();
@@ -138,7 +144,7 @@ public final class HistorialFirestore implements HistorialLocalDataSource {
             if (activas.isEmpty()) return;
             WriteBatch lote = db.batch();
             for (Activa activa : activas.values()) {
-                lote.update(db.collection(COLECCION).document(activa.docId), "atendida", true);
+                lote.update(db.collection(coleccion).document(activa.docId), "atendida", true);
             }
             Tasks.await(lote.commit(), TIMEOUT_SEGUNDOS, TimeUnit.SECONDS);
             Map<String, Activa> actualizadas = new HashMap<>();
@@ -163,7 +169,7 @@ public final class HistorialFirestore implements HistorialLocalDataSource {
 
     private void cargarActivasSiHaceFalta() throws Exception {
         if (activasCargadas) return;
-        QuerySnapshot resultado = Tasks.await(db.collection(COLECCION)
+        QuerySnapshot resultado = Tasks.await(db.collection(coleccion)
                 .whereEqualTo("activa", true).get(), TIMEOUT_SEGUNDOS, TimeUnit.SECONDS);
         activas.clear();
         for (DocumentSnapshot doc : resultado.getDocuments()) {

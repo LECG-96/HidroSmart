@@ -23,17 +23,30 @@
     <string name="accion_cancelar">Cancelar</string>
     <string name="accion_guardar">Guardar</string>
     <string name="accion_confirmar">Confirmar</string>
-    <string name="cultivo_guia">Genérico (valores de la Guía)</string>
+    <string name="cultivo_guia">Genérico (Guía)</string>
     <string name="cultivo_lechuga">Lechuga</string>
     <string name="cultivo_albahaca">Albahaca</string>
     <string name="cultivo_menta">Menta</string>
     <string name="cultivo_cilantro">Cilantro</string>
     <string name="cultivo_acelga">Acelga</string>
     <string name="cultivo_tomate_cherry">Tomate cherry</string>
+    <string name="desc_seek_aire">Temperatura del aire</string>
+    <string name="desc_seek_humedad">Temperatura del aire</string>
+    <string name="desc_seek_agua">Temperatura del aire</string>
+    <string name="desc_seek_ph">Temperatura del aire</string>
+    <string name="desc_seek_ec">Temperatura del aire</string>
+    <string name="desc_seek_lux">Temperatura del aire</string>
+    <string name="desc_seek_nivelAgua">Temperatura del aire</string>
+
+
+
+
+
+
 
     <string name="login_subtitulo">Gestión y Control Hidropónico Automatizado</string>
     <string name="login_titulo_acceso">Acceso al Sistema</string>
-    <string name="login_usuario">Usuario</string>
+    <string name="login_usuario">Usuario o Correo</string>
     <string name="login_contrasena">Contraseña</string>
     <string name="login_ingresar">Iniciar Sesión</string>
     <string name="login_modo_demo">Ingresar en Modo Demo</string>
@@ -244,7 +257,7 @@
     <string name="historial_evento_atendida">Revisada</string>
     <string name="historial_evento_pendiente">Pendiente de revisión</string>
     <string name="historial_evento_cerrada">Cerrada al normalizarse</string>
-    <string name="historial_admin_simulacion">Conexion a Firebase: historial generado con datos simulados.</string>
+    <string name="historial_admin_simulacion">Conexión a Firebase: historial generado con datos simulados.</string>
     <string name="historial_alertas_sin_conexion">Las alertas aparecerán cuando la app reciba datos de una torre real.</string>
     <string name="historial_alertas_esperando_datos">La conexión está activa; las alertas aparecerán al recibir la primera lectura real.</string>
     <string name="historial_alertas_vacias">No se han recibido alertas del sistema.</string>
@@ -254,7 +267,7 @@
     <string name="historial_torre_sin_conexion">Observación general (sin torre conectada)</string>
     <string name="historial_hint_observacion">Escribe tu observación...</string>
     <string name="historial_enviar_comentario">Guardar observación</string>
-    <string name="historial_observaciones_guardadas">Mis observaciones guardadas en este dispositivo</string>
+    <string name="historial_observaciones_guardadas">Mis observaciones guardadas</string>
     <string name="historial_todas_observaciones">Observaciones recibidas de los operadores</string>
     <string name="historial_sin_observaciones">Todavía no tienes observaciones guardadas.</string>
     <string name="historial_observacion_formato">%1$s · %2$s\n%3$s</string>
@@ -270,7 +283,26 @@
     <string name="usuarios_menu_eliminar">Eliminar usuario</string>
     <string name="usuarios_confirmar_eliminar">¿Estás seguro de que deseas eliminar la cuenta de %1$s? Esta acción no se puede deshacer.</string>
     <string name="usuarios_eliminada">Usuario eliminado correctamente</string>
-
+    <string name="usuarios_anterior">Anterior</string>
+    <string name="usuarios_siguiente">Siguiente</string>
+    <string name="usuarios_pagina">Página %1$d de %2$d</string>
+    <string name="usuarios_btn_desactivar">Desactivar</string>
+    <string name="usuarios_btn_activar">Activar</string>
+    <string name="usuarios_tu_cuenta">tú</string>
+    <string name="obs_editar">Editar</string>
+    <string name="obs_eliminar">Eliminar</string>
+    <string name="obs_editada">(editada)</string>
+    <string name="obs_editar_titulo">Editar observación</string>
+    <string name="obs_eliminar_titulo">Eliminar observación</string>
+    <string name="obs_confirmar_eliminar">¿Eliminar esta observación? Esta acción no se puede deshacer.</string>
+    <string name="obs_actualizada">Observación actualizada</string>
+    <string name="obs_eliminada">Observación eliminada</string>
+    <string name="historial_ver_mas">Ver más eventos</string>
+    <string name="historial_ver_menos">Ver menos</string>
+    <string name="historial_sin_observaciones_admin">Aún no hay observaciones de los operadores.</string>
+    <string name="nivel_alerta_critico">Crítico</string>
+    <string name="nivel_alerta_bajo">Bajo</string>
+    <string name="nivel_alerta_alto">Alto</string>
 
     <string-array name="historial_variable_claves">
         <item>temp_ambiente</item>
@@ -308,5 +340,5 @@
     <string name="mensaje_escribe_observacion">Escribe una observación antes de guardar</string>
     <string name="mensaje_selecciona_torre">Selecciona una torre</string>
     <string name="formato_observacion_guardada">✓ Observación guardada para %1$s:\n\"%2$s\"</string>
-    <string name="mensaje_observacion_enviada">Observación guardada en este dispositivo</string>
+    <string name="mensaje_observacion_enviada">Observación guardada</string>
 </resources>

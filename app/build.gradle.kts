@@ -33,13 +33,14 @@ android {
 }
 
 dependencies {
-    implementation("androidx.activity:activity:1.9.0")
-    implementation(libs.firebase.functions)
-    implementation(libs.constraintlayout)
-    implementation(libs.firebase.firestore)
-    implementation("com.google.firebase:firebase-auth:25.0.0")
+    implementation(libs.appcompat)
     implementation(libs.material)
-    implementation("com.google.firebase:firebase-functions")
+    implementation(libs.constraintlayout)
+    implementation(libs.activity)
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.functions)
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)

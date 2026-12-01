@@ -15,5 +15,4 @@ public interface GestionUsuariosDataSource extends AutenticacionDataSource {
     boolean requiereCambioContrasena(String nombre);
     void cambiarEstado(String nombre, boolean activo);
 
-    void eliminarUsuario(String nombre);
 }

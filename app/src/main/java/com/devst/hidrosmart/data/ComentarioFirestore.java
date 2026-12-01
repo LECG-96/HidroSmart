@@ -24,7 +24,6 @@ public final class ComentarioFirestore implements ComentarioLocalDataSource {
     private static final String COLECCION = "observaciones";
     private static final int LIMITE = 200;
     private static final long TIMEOUT_SEGUNDOS = 15;
-
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
 
     @Override
@@ -55,10 +54,12 @@ public final class ComentarioFirestore implements ComentarioLocalDataSource {
                     .limit(LIMITE).get(), TIMEOUT_SEGUNDOS, TimeUnit.SECONDS);
             for (DocumentSnapshot doc : resultado.getDocuments()) {
                 lista.add(new ComentarioUsuario(
+                        doc.getId(),
                         doc.getString("usuario"),
                         doc.getString("torre"),
                         doc.getString("mensaje"),
-                        doc.getString("fechaHora")));
+                        doc.getString("fechaHora"),
+                        Boolean.TRUE.equals(doc.getBoolean("editado"))));
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -67,5 +68,34 @@ public final class ComentarioFirestore implements ComentarioLocalDataSource {
             Log.w(TAG, "No se pudieron leer las observaciones", e);
         }
         return lista;
+    }
+
+    @Override
+    public void actualizar(String id, String mensaje) {
+        Map<String, Object> cambios = new HashMap<>();
+        cambios.put("mensaje", mensaje);
+        cambios.put("editado", true);
+        try {
+            Tasks.await(db.collection(COLECCION).document(id).update(cambios),
+                    TIMEOUT_SEGUNDOS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Operación cancelada.", e);
+        } catch (Exception e) {
+            throw new IllegalStateException("No se pudo actualizar la observación.", e);
+        }
+    }
+
+    @Override
+    public void eliminar(String id) {
+        try {
+            Tasks.await(db.collection(COLECCION).document(id).delete(),
+                    TIMEOUT_SEGUNDOS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Operación cancelada.", e);
+        } catch (Exception e) {
+            throw new IllegalStateException("No se pudo eliminar la observación.", e);
+        }
     }
 }

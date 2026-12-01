@@ -9,6 +9,8 @@ import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.content.res.ColorStateList;
+
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -18,11 +20,13 @@ import com.devst.hidrosmart.data.GestionUsuariosDataSource;
 import com.devst.hidrosmart.data.HuertoDataSourceProvider;
 import com.devst.hidrosmart.modelo.UsuarioApp;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.button.MaterialButton;
 
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import java.util.ArrayList;
 
 /** Panel local para que Admin gestione las cuentas de la app. */
 public class GestionUsuariosActivity extends AppCompatActivity {
@@ -30,6 +34,11 @@ public class GestionUsuariosActivity extends AppCompatActivity {
 
     private GestionUsuariosDataSource usuarios;
     private LinearLayout contenedor;
+    private static final int POR_PAGINA = 5;
+    private List<UsuarioApp> todos = new ArrayList<>();
+    private int pagina = 0;
+    private TextView tvPagina;
+    private MaterialButton btnAnterior, btnSiguiente;
     private String usuarioActual;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
@@ -47,11 +56,17 @@ public class GestionUsuariosActivity extends AppCompatActivity {
         contenedor = findViewById(R.id.contenedorUsuarios);
         findViewById(R.id.btnVolverUsuarios).setOnClickListener(v -> finish());
         findViewById(R.id.btnCrearUsuario).setOnClickListener(v -> mostrarFormularioCrear());
+        tvPagina = findViewById(R.id.tvPaginaUsuarios);
+        btnAnterior = findViewById(R.id.btnPaginaAnterior);
+        btnSiguiente = findViewById(R.id.btnPaginaSiguiente);
+        btnAnterior.setOnClickListener(v -> { if (pagina > 0) { pagina--; pintarUsuarios(todos); } });
+        btnSiguiente.setOnClickListener(v -> { pagina++; pintarUsuarios(todos); });
         mostrarUsuarios();
     }
 
     @Override
-    protected void onDestroy() {
+    protected void onDestroy()
+    {
         executor.shutdown();
         super.onDestroy();
     }
@@ -91,6 +106,13 @@ public class GestionUsuariosActivity extends AppCompatActivity {
     }
 
     private void pintarUsuarios(List<UsuarioApp> lista) {
+        todos = lista;
+        int paginas = Math.max(1, (int) Math.ceil(lista.size() / (double) POR_PAGINA));
+        if (pagina >= paginas) pagina = paginas - 1;
+        tvPagina.setText(getString(R.string.usuarios_pagina, pagina + 1, paginas));
+        btnAnterior.setEnabled(pagina > 0);
+        btnSiguiente.setEnabled(pagina < paginas - 1);
+
         contenedor.removeAllViews();
         if (lista.isEmpty()) {
             TextView vacio = new TextView(this);
@@ -100,42 +122,79 @@ public class GestionUsuariosActivity extends AppCompatActivity {
             contenedor.addView(vacio);
             return;
         }
-
-        for (UsuarioApp cuenta : lista) {
-            MaterialCardView tarjeta = new MaterialCardView(this);
-            tarjeta.setUseCompatPadding(false);
-            tarjeta.setStrokeWidth(dp(1));
-            tarjeta.setStrokeColor(getColor(R.color.divisor));
-            tarjeta.setCardBackgroundColor(getColor(R.color.superficie_tarjeta));
-            tarjeta.setRadius(dp(20));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            params.bottomMargin = dp(10);
-            tarjeta.setLayoutParams(params);
-            tarjeta.setClickable(true);
-            tarjeta.setFocusable(true);
-
-            LinearLayout contenido = new LinearLayout(this);
-            contenido.setOrientation(LinearLayout.VERTICAL);
-            contenido.setPadding(dp(16), dp(14), dp(16), dp(14));
-            TextView nombre = new TextView(this);
-            nombre.setText(cuenta.nombre);
-            nombre.setTextColor(getColor(R.color.texto_principal));
-            nombre.setTextSize(17);
-            nombre.setTypeface(null, android.graphics.Typeface.BOLD);
-            TextView detalle = new TextView(this);
-            detalle.setText(getString(cuenta.activo ? R.string.usuarios_activo : R.string.usuarios_inactivo)
-                    + " · " + getString(Login.ROL_ADMIN.equals(cuenta.rol)
-                    ? R.string.usuarios_rol_admin : R.string.usuarios_rol_operador));
-            detalle.setTextColor(getColor(cuenta.activo ? R.color.alerta_ok : R.color.texto_terciario));
-            detalle.setTextSize(13);
-            detalle.setPadding(0, dp(4), 0, 0);
-            contenido.addView(nombre);
-            contenido.addView(detalle);
-            tarjeta.addView(contenido);
-            tarjeta.setOnClickListener(v -> mostrarAcciones(cuenta));
-            contenedor.addView(tarjeta);
+        int desde = pagina * POR_PAGINA;
+        int hasta = Math.min(desde + POR_PAGINA, lista.size());
+        for (UsuarioApp cuenta : lista.subList(desde, hasta)) {
+            contenedor.addView(crearFila(cuenta));
         }
+    }
+
+    private View crearFila(UsuarioApp cuenta) {
+        boolean esPropia = usuarioActual != null && usuarioActual.equalsIgnoreCase(cuenta.nombre);
+
+        MaterialCardView tarjeta = new MaterialCardView(this);
+        tarjeta.setUseCompatPadding(false);
+        tarjeta.setStrokeWidth(dp(1));
+        tarjeta.setStrokeColor(getColor(R.color.divisor));
+        tarjeta.setCardBackgroundColor(getColor(R.color.superficie_tarjeta));
+        tarjeta.setRadius(dp(20));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(10);
+        tarjeta.setLayoutParams(params);
+
+        LinearLayout contenido = new LinearLayout(this);
+        contenido.setOrientation(LinearLayout.VERTICAL);
+        contenido.setPadding(dp(16), dp(14), dp(16), dp(14));
+
+        TextView nombre = new TextView(this);
+        nombre.setText(esPropia ? cuenta.nombre + " (" + getString(R.string.usuarios_tu_cuenta) + ")"
+                : cuenta.nombre);
+        nombre.setTextColor(getColor(R.color.texto_principal));
+        nombre.setTextSize(17);
+        nombre.setTypeface(null, android.graphics.Typeface.BOLD);
+
+        TextView detalle = new TextView(this);
+        detalle.setText(getString(cuenta.activo ? R.string.usuarios_activo : R.string.usuarios_inactivo)
+                + " · " + getString(Login.ROL_ADMIN.equals(cuenta.rol)
+                ? R.string.usuarios_rol_admin : R.string.usuarios_rol_operador));
+        detalle.setTextColor(getColor(cuenta.activo ? R.color.alerta_ok : R.color.texto_terciario));
+        detalle.setTextSize(13);
+        detalle.setPadding(0, dp(4), 0, 0);
+
+        contenido.addView(nombre);
+        contenido.addView(detalle);
+
+        // El admin no puede cambiarse el rol ni desactivarse a sí mismo.
+        if (!esPropia) {
+            LinearLayout botones = new LinearLayout(this);
+            botones.setOrientation(LinearLayout.HORIZONTAL);
+            botones.setPadding(0, dp(12), 0, 0);
+
+            MaterialButton btnRol = new MaterialButton(this, null,
+                    com.google.android.material.R.attr.materialButtonOutlinedStyle);
+            btnRol.setText(R.string.usuarios_menu_rol);
+            btnRol.setOnClickListener(v -> mostrarSelectorRol(cuenta));
+            LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            p1.setMarginEnd(dp(8));
+
+            MaterialButton btnEstado = new MaterialButton(this);
+            btnEstado.setText(cuenta.activo ? R.string.usuarios_btn_desactivar : R.string.usuarios_btn_activar);
+            if (cuenta.activo) {
+                btnEstado.setBackgroundTintList(ColorStateList.valueOf(getColor(R.color.alerta_error)));
+            }
+            btnEstado.setOnClickListener(v -> confirmarCambioEstado(cuenta));
+            LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+
+            botones.addView(btnRol, p1);
+            botones.addView(btnEstado, p2);
+            contenido.addView(botones);
+        }
+
+        tarjeta.addView(contenido);
+        return tarjeta;
     }
 
     private void mostrarFormularioCrear() {
@@ -154,6 +213,7 @@ public class GestionUsuariosActivity extends AppCompatActivity {
                 new String[]{getString(R.string.usuarios_rol_operador), getString(R.string.usuarios_rol_admin)});
         adaptador.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         selectorRol.setAdapter(adaptador);
+        selectorRol.setContentDescription(getString(R.string.usuarios_rol));
         selectorRol.setPadding(dp(4), dp(8), dp(4), dp(8));
         formulario.addView(nombre);
         formulario.addView(clave);
@@ -199,56 +259,6 @@ public class GestionUsuariosActivity extends AppCompatActivity {
     }
 
 
-    private void mostrarAcciones(UsuarioApp cuenta) {
-        boolean esPropia = usuarioActual != null
-                && usuarioActual.equalsIgnoreCase(cuenta.nombre);
-
-        String[] acciones;
-
-        if (esPropia) {
-            // El administrador solo puede cambiar su propia contraseña.
-            acciones = new String[]{
-                    getString(R.string.usuarios_menu_clave)
-            };
-        } else if (cuenta.activo) {
-            acciones = new String[]{
-                    getString(R.string.usuarios_menu_rol),
-                    getString(R.string.usuarios_menu_clave),
-                    getString(R.string.usuarios_menu_desactivar),
-                    getString(R.string.usuarios_menu_eliminar)
-            };
-        } else {
-            acciones = new String[]{
-                    getString(R.string.usuarios_menu_rol),
-                    getString(R.string.usuarios_menu_clave),
-                    getString(R.string.usuarios_menu_activar),
-                    getString(R.string.usuarios_menu_eliminar)
-            };
-        }
-
-        new AlertDialog.Builder(this)
-                .setTitle(cuenta.nombre)
-                .setItems(acciones, (dialog, index) -> {
-
-                    if (esPropia) {
-                        mostrarFormularioClave(cuenta.nombre);
-                        return;
-                    }
-
-                    if (index == 0) {
-                        mostrarSelectorRol(cuenta);
-                    } else if (index == 1) {
-                        mostrarFormularioClave(cuenta.nombre);
-                    } else if (index == 2) {
-                        confirmarCambioEstado(cuenta);
-                    } else if (index == 3) {
-                        confirmarEliminarUsuario(cuenta);
-                    }
-
-                })
-                .setNegativeButton(R.string.accion_cancelar, null)
-                .show();
-    }
 
     private void mostrarSelectorRol(UsuarioApp cuenta) {
         String[] roles = {getString(R.string.usuarios_rol_operador), getString(R.string.usuarios_rol_admin)};
@@ -269,46 +279,6 @@ public class GestionUsuariosActivity extends AppCompatActivity {
                 .show();
     }
 
-    private void mostrarFormularioClave(String nombre) {
-        LinearLayout formulario = new LinearLayout(this);
-        formulario.setOrientation(LinearLayout.VERTICAL);
-        formulario.setPadding(dp(8), dp(4), dp(8), 0);
-        EditText clave = campo(getString(R.string.usuarios_nueva_contrasena), InputType.TYPE_CLASS_TEXT
-                | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        EditText confirmarClave = campo(getString(R.string.usuarios_confirmar_contrasena), InputType.TYPE_CLASS_TEXT
-                | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        formulario.addView(clave);
-        formulario.addView(confirmarClave);
-        AlertDialog dialogo = new AlertDialog.Builder(this)
-                .setTitle(getString(R.string.usuarios_menu_clave) + " · " + nombre)
-                .setView(formulario)
-                .setNegativeButton(R.string.accion_cancelar, null)
-                .setPositiveButton(R.string.accion_guardar, null)
-                .create();
-        dialogo.setOnShowListener(ignorado -> dialogo.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            if (clave.getText().toString().trim().length() < 8) {
-                mostrarMensaje(R.string.usuarios_error_clave);
-                return;
-            }
-            if (!clave.getText().toString().equals(confirmarClave.getText().toString())) {
-                mostrarMensaje(R.string.usuarios_error_confirmar_clave);
-                return;
-            }
-            String nuevaClave = clave.getText().toString();
-            v.setEnabled(false);
-            enSegundoPlano(() -> usuarios.cambiarContrasena(nombre, nuevaClave),
-                    () -> {
-                        mostrarMensaje(R.string.usuarios_clave_actualizada);
-                        dialogo.dismiss();
-                    },
-                    e -> {
-                        v.setEnabled(true);
-                        mostrarMensaje(e.getMessage());
-                    });
-        }));
-        dialogo.show();
-    }
-
     private void confirmarCambioEstado(UsuarioApp cuenta) {
         boolean activar = !cuenta.activo;
         new AlertDialog.Builder(this)
@@ -326,27 +296,6 @@ public class GestionUsuariosActivity extends AppCompatActivity {
                 })
                 .show();
     }
-    private void confirmarEliminarUsuario(UsuarioApp cuenta) {
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.usuarios_menu_eliminar)
-                .setMessage(getString(
-                        R.string.usuarios_confirmar_eliminar,
-                        cuenta.nombre
-                ))
-                .setNegativeButton(R.string.accion_cancelar, null)
-                .setPositiveButton(R.string.accion_confirmar, (dialog, which) -> {
-                    enSegundoPlano(
-                            () -> usuarios.eliminarUsuario(cuenta.nombre),
-                            () -> {
-                                mostrarUsuarios();
-                                mostrarMensaje(R.string.usuarios_eliminada);
-                            },
-                            e -> mostrarMensaje(e.getMessage())
-                    );
-                })
-                .show();
-    }
-
     private EditText campo(String hint, int inputType) {
         EditText campo = new EditText(this);
         campo.setHint(hint);

@@ -57,6 +57,8 @@ public class HuertoViewModel extends AndroidViewModel implements HuertoDataSourc
     private long periodoGraficoMillis = 60L * 60L * 1000L;
     private static final long INTERVALO_MUESTREO_MILLIS = 30L * 1000L;
 
+
+
     public HuertoViewModel(Application application) {
         super(application);
         this.repository = HuertoDataSourceProvider.get();
@@ -189,9 +191,10 @@ public class HuertoViewModel extends AndroidViewModel implements HuertoDataSourc
         medicionesHistorial.postValue(datos);
     }
 
-    public synchronized void configurarRol(boolean esOperador) {
+    public synchronized void configurarRol(boolean esOperador, boolean esDemo) {
         if (simulador == null) return;
-        registrarHistorialAlertas = !esOperador;
+        // Demo y operador no escriben alertas ni mediciones simuladas en Firestore.
+        registrarHistorialAlertas = !esOperador && !esDemo;
         clavesAlertasAnteriores = null;
         if (registrarHistorialAlertas) actualizarDatos();
     }
@@ -329,15 +332,46 @@ public class HuertoViewModel extends AndroidViewModel implements HuertoDataSourc
         if (simulador != null) simulador.setCorteDatos(activo);
     }
 
-    public void registrarComentario(String usuario, String torre, String mensaje) {
+    public void registrarComentario(String usuario, String torre, String mensaje,
+                                    java.util.function.Consumer<String> alTerminar) {
         ComentarioUsuario comentario = new ComentarioUsuario(usuario, torre, mensaje);
         comentariosExecutor.execute(() -> {
+            String error = null;
             try {
                 comentarioDataSource.guardar(comentario);
             } catch (RuntimeException e) {
                 android.util.Log.e("HuertoViewModel", "No se pudo guardar el comentario", e);
+                error = e.getMessage() == null ? "No se pudo guardar la observación." : e.getMessage();
             }
             comentarios.postValue(comentarioDataSource.obtenerTodos());
+            alTerminar.accept(error);
+        });
+    }
+
+    public void actualizarComentario(String id, String mensaje,
+                                     java.util.function.Consumer<String> alTerminar) {
+        comentariosExecutor.execute(() -> {
+            String error = null;
+            try {
+                comentarioDataSource.actualizar(id, mensaje);
+            } catch (RuntimeException e) {
+                error = e.getMessage() == null ? "No se pudo actualizar la observación." : e.getMessage();
+            }
+            comentarios.postValue(comentarioDataSource.obtenerTodos());
+            alTerminar.accept(error);
+        });
+    }
+
+    public void eliminarComentario(String id, java.util.function.Consumer<String> alTerminar) {
+        comentariosExecutor.execute(() -> {
+            String error = null;
+            try {
+                comentarioDataSource.eliminar(id);
+            } catch (RuntimeException e) {
+                error = e.getMessage() == null ? "No se pudo eliminar la observación." : e.getMessage();
+            }
+            comentarios.postValue(comentarioDataSource.obtenerTodos());
+            alTerminar.accept(error);
         });
     }
 

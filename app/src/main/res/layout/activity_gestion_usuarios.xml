@@ -54,20 +54,55 @@
 
     </ScrollView>
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tvPaginaUsuarios"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/texto_secundario"
+            android:textSize="13sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPaginaAnterior"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/usuarios_anterior" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPaginaSiguiente"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/usuarios_siguiente" />
+    </LinearLayout>
+
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnCrearUsuario"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_marginTop="16sp"
-        android:text="@string/usuarios_crear" />
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/usuarios_crear"
+        android:minHeight="48dp"
+        />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnVolverUsuarios"
         style="?attr/materialButtonOutlinedStyle"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="wrap_content"
         android:text="@string/accion_volver"
         android:layout_marginTop="8dp"
-        android:layout_marginBottom="48dp"/>
+        android:layout_marginBottom="48dp"
+        android:minHeight="48dp"
+        />
 
 </LinearLayout>

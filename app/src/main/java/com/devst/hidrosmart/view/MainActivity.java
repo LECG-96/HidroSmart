@@ -16,6 +16,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.fragment.app.FragmentTransaction;
 
 import com.devst.hidrosmart.R;
 import com.devst.hidrosmart.data.GestionUsuariosDataSource;
@@ -24,6 +25,13 @@ import com.devst.hidrosmart.modelo.UsuarioApp;
 import com.devst.hidrosmart.viewmodel.HuertoViewModel;
 import com.google.android.material.tabs.TabLayout;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -36,13 +44,31 @@ public class MainActivity extends AppCompatActivity {
     private ImageButton btnAjustesTop;
     private TextView tvTituloToolbar;
 
-    private Fragment fragmentInicio;
-    private Fragment fragmentControl;
-    private Fragment fragmentHistorial;
+    private static final String TAG_INICIO = "inicio";
+    private static final String TAG_CONTROL = "control";
+    private static final String TAG_HISTORIAL = "historial";
+    private static final String TAG_USUARIOS = "usuarios"; // abre otra pantalla, no es un fragment
+
+    private static final class Destino
+    {
+        final String tag;
+        final int titulo;
+        Destino(String tag, int titulo)
+        {
+            this.tag = tag; this.titulo = titulo;
+        }
+
+    }
+
+    private final List<Destino> destinos = new ArrayList<>();
+    private final Map<String, Fragment> fragments = new HashMap<>();
     private Fragment fragmentActivo;
 
     private boolean esModoDemo = false;
     private String rol = Login.ROL_ADMIN;
+
+    private final ExecutorService validador = Executors.newSingleThreadExecutor();
+    private final AtomicBoolean validando = new AtomicBoolean(false);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -60,11 +86,69 @@ public class MainActivity extends AppCompatActivity {
         if (rol == null) rol = Login.ROL_ADMIN;
         esModoDemo = getIntent().getBooleanExtra(EXTRA_MODO_DEMO, false);
         viewModel = new ViewModelProvider(this).get(HuertoViewModel.class);
-        viewModel.configurarRol(Login.ROL_USER.equals(rol));
+        viewModel.configurarRol(Login.ROL_USER.equals(rol), esModoDemo);
 
         inicializarComponentes();
-        configurarFragmentosIniciales(savedInstanceState);
+        construirDestinos();
+        configurarFragmentos(savedInstanceState);
         configurarNavegacionPorRol();
+    }
+
+    private void construirDestinos() {
+        boolean operador = Login.ROL_USER.equals(rol);
+        destinos.clear();
+        destinos.add(new Destino(TAG_INICIO,
+                operador || esModoDemo ? R.string.tab_estado : R.string.tab_sensores));
+        if (!operador) destinos.add(new Destino(TAG_CONTROL, R.string.tab_control));
+        if (!operador && !esModoDemo) destinos.add(new Destino(TAG_USUARIOS, R.string.tab_usuarios));
+        destinos.add(new Destino(TAG_HISTORIAL, R.string.tab_historial));
+    }
+
+    private boolean esDestinoConFragment(String tag) {
+        for (Destino d : destinos) {
+            if (d.tag.equals(tag)) return !TAG_USUARIOS.equals(tag);
+        }
+        return false;
+    }
+
+    private Fragment crearFragment(String tag) {
+        switch (tag) {
+            case TAG_CONTROL: return new ControlFragment();
+            case TAG_HISTORIAL: return new HistorialFragment();
+            default: return new InicioFragment();
+        }
+    }
+
+    private void configurarFragmentos(Bundle savedInstanceState) {
+        FragmentManager fm = getSupportFragmentManager();
+        String tagActivo = savedInstanceState == null
+                ? TAG_INICIO
+                : savedInstanceState.getString(STATE_FRAGMENT_ACTIVO, TAG_INICIO);
+        if (!esDestinoConFragment(tagActivo)) tagActivo = TAG_INICIO;
+
+        FragmentTransaction tx = fm.beginTransaction();
+        for (Destino d : destinos) {
+            if (TAG_USUARIOS.equals(d.tag)) continue;
+            Fragment f = fm.findFragmentByTag(d.tag);
+            if (f == null) {
+                f = crearFragment(d.tag);
+                tx.add(R.id.contenedorFragment, f, d.tag);
+            }
+            fragments.put(d.tag, f);
+            if (d.tag.equals(tagActivo)) tx.show(f); else tx.hide(f);
+        }
+        tx.commitNow();
+        fragmentActivo = fragments.get(tagActivo);
+    }
+
+    private void seleccionarTab(String tag) {
+        for (int i = 0; i < destinos.size(); i++) {
+            if (destinos.get(i).tag.equals(tag)) {
+                TabLayout.Tab tab = tabNavegacionAdmin.getTabAt(i);
+                if (tab != null && !tab.isSelected()) tab.select();
+                return;
+            }
+        }
     }
 
     @Override
@@ -82,21 +166,33 @@ public class MainActivity extends AppCompatActivity {
             viewModel.reanudarSimulacion(Login.ROL_USER.equals(rol));
         }
         if (esModoDemo) return;
+
         // La validación consulta Firebase, así que corre fuera del hilo principal.
-        new Thread(() -> {
-            boolean autorizada;
+        if (!validando.compareAndSet(false, true)) return;
+        validador.execute(() -> {
             try {
-                autorizada = sesionAutorizada();
-            } catch (RuntimeException e) {
-                return; // Sin conexión: se conserva la sesión y se revalida en el próximo onResume.
+                boolean autorizada;
+                try {
+                    autorizada = sesionAutorizada();
+                } catch (RuntimeException e) {
+                    return; // Sin conexión: se revalida en el próximo onResume.
+                }
+                if (autorizada) return;
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    Toast.makeText(this, R.string.sesion_revocada, Toast.LENGTH_LONG).show();
+                    cerrarSesion();
+                });
+            } finally {
+                validando.set(false);
             }
-            if (autorizada) return;
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                Toast.makeText(this, R.string.sesion_revocada, Toast.LENGTH_LONG).show();
-                cerrarSesion();
-            });
-        }).start();
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        validador.shutdown();
+        super.onDestroy();
     }
 
     private boolean sesionAutorizada() {
@@ -145,86 +241,6 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    private void configurarFragmentosIniciales(Bundle savedInstanceState) {
-        FragmentManager fm = getSupportFragmentManager();
-        if (Login.ROL_USER.equals(rol)) {
-            fragmentInicio = fm.findFragmentByTag("inicio");
-            fragmentHistorial = fm.findFragmentByTag("historial");
-
-            if (fragmentInicio == null || fragmentHistorial == null) {
-                androidx.fragment.app.FragmentTransaction transaction = fm.beginTransaction();
-                if (fragmentInicio == null) {
-                    fragmentInicio = new InicioFragment();
-                    transaction.add(R.id.contenedorFragment, fragmentInicio, "inicio");
-                }
-                if (fragmentHistorial == null) {
-                    fragmentHistorial = new HistorialFragment();
-                    transaction.add(R.id.contenedorFragment, fragmentHistorial, "historial").hide(fragmentHistorial);
-                }
-                transaction.commitNow();
-            }
-
-            String tagActivo = savedInstanceState == null
-                    ? "inicio"
-                    : savedInstanceState.getString(STATE_FRAGMENT_ACTIVO, "inicio");
-            fragmentActivo = "historial".equals(tagActivo) ? fragmentHistorial : fragmentInicio;
-            androidx.fragment.app.FragmentTransaction visibility = fm.beginTransaction();
-            if (fragmentActivo == fragmentInicio) visibility.show(fragmentInicio);
-            else visibility.hide(fragmentInicio);
-            if (fragmentActivo == fragmentHistorial) visibility.show(fragmentHistorial);
-            else visibility.hide(fragmentHistorial);
-            visibility.commitNow();
-        } else {
-            fragmentInicio = fm.findFragmentByTag("inicio");
-            fragmentControl = fm.findFragmentByTag("control");
-            fragmentHistorial = fm.findFragmentByTag("historial");
-
-            boolean necesitaAgregar = fragmentInicio == null || fragmentControl == null
-                    || fragmentHistorial == null;
-            if (necesitaAgregar) {
-                androidx.fragment.app.FragmentTransaction transaction = fm.beginTransaction();
-                if (fragmentInicio == null) {
-                    fragmentInicio = new InicioFragment();
-                    transaction.add(R.id.contenedorFragment, fragmentInicio, "inicio");
-                }
-                if (fragmentControl == null) {
-                    fragmentControl = new ControlFragment();
-                    transaction.add(R.id.contenedorFragment, fragmentControl, "control").hide(fragmentControl);
-                }
-                if (fragmentHistorial == null) {
-                    fragmentHistorial = new HistorialFragment();
-                    transaction.add(R.id.contenedorFragment, fragmentHistorial, "historial").hide(fragmentHistorial);
-                }
-                transaction.commitNow();
-            }
-
-            String tagActivo = savedInstanceState == null
-                    ? "inicio"
-                    : savedInstanceState.getString(STATE_FRAGMENT_ACTIVO, "inicio");
-            if ("historial".equals(tagActivo) && fragmentHistorial != null) {
-                fragmentActivo = fragmentHistorial;
-            } else if ("control".equals(tagActivo) && fragmentControl != null) {
-                fragmentActivo = fragmentControl;
-            } else {
-                tagActivo = "inicio";
-                fragmentActivo = fragmentInicio;
-            }
-
-            androidx.fragment.app.FragmentTransaction visibility = fm.beginTransaction();
-            if (fragmentControl != null) {
-                if (fragmentActivo == fragmentControl) visibility.show(fragmentControl);
-                else visibility.hide(fragmentControl);
-            }
-            if (fragmentActivo == fragmentInicio) visibility.show(fragmentInicio);
-            else visibility.hide(fragmentInicio);
-            if (fragmentHistorial != null) {
-                if (fragmentActivo == fragmentHistorial) visibility.show(fragmentHistorial);
-                else visibility.hide(fragmentHistorial);
-            }
-            visibility.commitNow();
-        }
-    }
-
     private void cambiarFragment(Fragment nuevoFragment) {
         if (fragmentActivo == nuevoFragment) return;
         getSupportFragmentManager().beginTransaction()
@@ -240,73 +256,42 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void configurarNavegacionPorRol() {
-        if (Login.ROL_USER.equals(rol)) {
-            tvTituloToolbar.setText(R.string.titulo_usuario);
+        boolean operador = Login.ROL_USER.equals(rol);
+        tvTituloToolbar.setText(operador ? R.string.titulo_usuario
+                : esModoDemo ? R.string.titulo_demo : R.string.titulo_admin);
+        if (operador || esModoDemo) {
             btnAgregarTorre.setVisibility(View.GONE);
             btnEliminarTorre.setVisibility(View.GONE);
-            if (tabNavegacionAdmin.getTabAt(0) != null) {
-                tabNavegacionAdmin.getTabAt(0).setText(R.string.tab_estado);
-            }
-            if (tabNavegacionAdmin.getTabAt(1) != null) {
-                tabNavegacionAdmin.getTabAt(1).setText(R.string.tab_historial);
-            }
-            TabLayout.Tab tabHistorialDuplicado = tabNavegacionAdmin.getTabAt(3);
-            if (tabHistorialDuplicado != null) tabNavegacionAdmin.removeTab(tabHistorialDuplicado);
-            TabLayout.Tab tabUsuarios = tabNavegacionAdmin.getTabAt(2);
-            if (tabUsuarios != null) tabNavegacionAdmin.removeTab(tabUsuarios);
-        } else if (esModoDemo) {
-            tvTituloToolbar.setText(R.string.titulo_demo);
-            btnAgregarTorre.setVisibility(View.GONE);
-            btnEliminarTorre.setVisibility(View.GONE);
-            if (tabNavegacionAdmin.getTabAt(0) != null) {
-                tabNavegacionAdmin.getTabAt(0).setText(R.string.tab_estado);
-            }
-            TabLayout.Tab tabUsuarios = tabNavegacionAdmin.getTabAt(2);
-            if (tabUsuarios != null) tabNavegacionAdmin.removeTab(tabUsuarios);
-            TabLayout.Tab tabHistorial = tabNavegacionAdmin.getTabAt(2);
-            if (tabHistorial != null) tabHistorial.setText(R.string.tab_historial);
-        } else {
-            tvTituloToolbar.setText(R.string.titulo_admin);
         }
 
+        tabNavegacionAdmin.removeAllTabs();
+        for (Destino d : destinos) {
+            tabNavegacionAdmin.addTab(tabNavegacionAdmin.newTab().setText(d.titulo).setTag(d.tag), false);
+        }
+        seleccionarTab(String.valueOf(fragmentActivo.getTag()));
         tabNavegacionAdmin.setVisibility(View.VISIBLE);
 
+        // El listener se agrega después de la selección inicial para que no dispare cambios.
         tabNavegacionAdmin.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override
             public void onTabSelected(TabLayout.Tab tab) {
-                int pos = tab.getPosition();
-                if (pos == 0) {
-                    cambiarFragment(fragmentInicio);
-                } else if (Login.ROL_USER.equals(rol) && pos == 1) {
-                    cambiarFragment(fragmentHistorial);
-                } else if (pos == 1) {
-                    cambiarFragment(fragmentControl);
-                } else if (esModoDemo && pos == 2) {
-                    cambiarFragment(fragmentHistorial);
-                } else if (!esModoDemo && pos == 2) {
+                String tag = String.valueOf(tab.getTag());
+                if (TAG_USUARIOS.equals(tag)) {
                     abrirGestionUsuarios();
-                } else if (!esModoDemo && pos == 3) {
-                    cambiarFragment(fragmentHistorial);
+                    // Usuarios es otra pantalla: la pestaña vuelve a la sección que seguía visible.
+                    tabNavegacionAdmin.post(() -> seleccionarTab(String.valueOf(fragmentActivo.getTag())));
+                    return;
                 }
+                Fragment destino = fragments.get(tag);
+                if (destino != null) cambiarFragment(destino);
             }
 
-            @Override
-            public void onTabUnselected(TabLayout.Tab tab) {}
+            @Override public void onTabUnselected(TabLayout.Tab tab) {}
 
-            @Override
-            public void onTabReselected(TabLayout.Tab tab) {
-                if (!Login.ROL_USER.equals(rol) && !esModoDemo && tab.getPosition() == 2) {
-                    abrirGestionUsuarios();
-                }
+            @Override public void onTabReselected(TabLayout.Tab tab) {
+                if (TAG_USUARIOS.equals(String.valueOf(tab.getTag()))) abrirGestionUsuarios();
             }
         });
-
-        int tabInicial = fragmentActivo == fragmentControl ? 1
-                : (esModoDemo && fragmentActivo == fragmentHistorial ? 2
-                   : (Login.ROL_USER.equals(rol) && fragmentActivo == fragmentHistorial ? 1
-                      : (!esModoDemo && !Login.ROL_USER.equals(rol) && fragmentActivo == fragmentHistorial ? 3 : 0)));
-        TabLayout.Tab tab = tabNavegacionAdmin.getTabAt(tabInicial);
-        if (tab != null && !tab.isSelected()) tab.select();
     }
 
     private void abrirGestionUsuarios() {

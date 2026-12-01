@@ -14,11 +14,17 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.content.ContentResolver;
 import android.app.Activity;
+import android.content.Context;
+import android.text.InputType;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.appcompat.app.AlertDialog;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+
 
 import com.devst.hidrosmart.R;
 import com.devst.hidrosmart.modelo.ComentarioUsuario;
@@ -40,8 +46,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
+import com.google.android.material.button.MaterialButton;
 
 public class HistorialFragment extends Fragment {
 
@@ -52,8 +57,10 @@ public class HistorialFragment extends Fragment {
     private Button btnEnviarComentario;
     private TextView tvEstadoConexion;
     private TextView tvAlertasReales;
-    private TextView tvObservacionesGuardadas;
-    private TextView tvHistorialEventos;
+    private LinearLayout contenedorObservaciones;
+    private LinearLayout contenedorEventos;
+    private static final int EVENTOS_VISIBLES = 5;
+    private boolean verTodosEventos = false;
     private TextView tvTituloObservaciones;
     private LinearLayout layoutHistorialEventos;
     private Button btnAtenderAlertas;
@@ -100,10 +107,9 @@ public class HistorialFragment extends Fragment {
         btnEnviarComentario = view.findViewById(R.id.btnEnviarComentario);
         tvEstadoConexion = view.findViewById(R.id.tvEstadoConexion);
         tvAlertasReales = view.findViewById(R.id.tvAlertasReales);
-        tvObservacionesGuardadas = view.findViewById(R.id.tvObservacionesGuardadas);
+        contenedorObservaciones = view.findViewById(R.id.contenedorObservaciones);
         tvTituloObservaciones = view.findViewById(R.id.tvTituloObservaciones);
-        tvHistorialEventos = view.findViewById(R.id.tvHistorialEventos);
-        layoutHistorialEventos = view.findViewById(R.id.layoutHistorialEventos);
+        contenedorEventos = view.findViewById(R.id.contenedorEventos);        layoutHistorialEventos = view.findViewById(R.id.layoutHistorialEventos);
         btnAtenderAlertas = view.findViewById(R.id.btnAtenderAlertas);
         spnTorreGrafico = view.findViewById(R.id.spnTorreGrafico);
         spnVariableGrafico = view.findViewById(R.id.spnVariableGrafico);
@@ -145,7 +151,8 @@ public class HistorialFragment extends Fragment {
         if (usuarioActual == null) usuarioActual = "user";
         final String remitente = usuarioActual;
 
-        viewModel.getComentarios().observe(getViewLifecycleOwner(), comentarios ->
+        viewModel.getComentarios().observe(getViewLifecycleOwner(),
+                comentarios ->
                 mostrarObservacionesGuardadas(comentarios, remitente));
 
         viewModel.getListaTorres().observe(getViewLifecycleOwner(), torres -> {
@@ -168,54 +175,59 @@ public class HistorialFragment extends Fragment {
             }
 
             String torreSeleccionada = spnTorreComentario.getSelectedItem().toString();
-            viewModel.registrarComentario(remitente, torreSeleccionada, texto);
+            btnEnviarComentario.setEnabled(false);
+            String exito = getString(R.string.mensaje_observacion_enviada);
 
-            etComentario.setText("");
-            Toast.makeText(requireContext(), R.string.mensaje_observacion_enviada, Toast.LENGTH_SHORT).show();
+            viewModel.registrarComentario(remitente, torreSeleccionada, texto, error -> {
+                Activity actividad = getActivity();
+                if (actividad == null) return;
+                actividad.runOnUiThread(() -> {
+                    if (!isAdded()) return;
+                    btnEnviarComentario.setEnabled(true);
+                    if (error == null) etComentario.setText("");
+                    Toast.makeText(actividad, error == null ? exito : error, Toast.LENGTH_SHORT).show();
+                });
+            });
         });
     }
 
     private void guardarCsvEnUri(Uri uri) {
-        if (uri == null || !isAdded() || exportador.isShutdown()) return;
-        ContentResolver resolver = requireContext().getApplicationContext().getContentResolver();
+        if (uri == null || !isAdded()) return;
+        ContentResolver resolver = requireContext().getContentResolver();
+        Activity actividad = getActivity();
         List<MedicionMuestra> muestras = new ArrayList<>(muestrasExportables);
         List<EventoAlerta> eventos = new ArrayList<>(eventosExportables);
         boolean esDemo = esModoDemo;
-        try {
-            exportador.execute(() -> {
-                boolean guardado = false;
-                try (OutputStream salida = resolver.openOutputStream(uri);
-                     BufferedWriter writer = salida == null ? null : new BufferedWriter(
-                             new OutputStreamWriter(salida, StandardCharsets.UTF_8))) {
-                    if (writer == null) throw new IOException("No se pudo abrir el archivo");
-                    writer.write('\uFEFF');
-                    writer.write("origen;tipo;fecha_hora;torre;cultivo;variable;valor;estado;detalle\n");
-                    SimpleDateFormat formato = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
-                    String origen = esDemo ? "DEMO" : "HidroSmart";
-                    for (MedicionMuestra muestra : muestras) {
-                        escribirFila(writer, origen, "MEDICION", formato.format(new Date(muestra.fechaMillis)),
-                                String.valueOf(muestra.torre), muestra.cultivo, muestra.variable,
-                                String.valueOf(muestra.valor), "", "");
-                    }
-                    for (EventoAlerta evento : eventos) {
-                        escribirFila(writer, origen, "ALERTA", evento.fechaHora,
-                                String.valueOf(evento.torre), evento.cultivo, evento.variable,
-                                String.valueOf(evento.valor), evento.tipo + (evento.atendida ? " · ATENDIDA" : " · PENDIENTE"),
-                                evento.accion);
-                    }
-                    guardado = true;
-                } catch (Exception ignored) { }
-                final boolean resultado = guardado;
-                Activity actividad = getActivity();
-                if (actividad != null && !actividad.isFinishing() && !actividad.isDestroyed()) {
-                    actividad.runOnUiThread(() -> {
-                        if (!isAdded() || actividad.isFinishing() || actividad.isDestroyed()) return;
-                        Toast.makeText(actividad, resultado ? R.string.historial_exportacion_exitosa
-                                : R.string.historial_exportacion_error, Toast.LENGTH_LONG).show();
-                    });
+        exportador.execute(() -> {
+            boolean guardado = false;
+            try (OutputStream salida = resolver.openOutputStream(uri);
+                 BufferedWriter writer = salida == null ? null : new BufferedWriter(
+                         new OutputStreamWriter(salida, StandardCharsets.UTF_8))) {
+                if (writer == null) throw new IOException("No se pudo abrir el archivo");
+                writer.write('\uFEFF');
+                writer.write("origen;tipo;fecha_hora;torre;cultivo;variable;valor;estado;detalle\n");
+                SimpleDateFormat formato = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
+                String origen = esDemo ? "DEMO" : "HidroSmart";
+                for (MedicionMuestra muestra : muestras) {
+                    escribirFila(writer, origen, "MEDICION", formato.format(new Date(muestra.fechaMillis)),
+                            String.valueOf(muestra.torre), muestra.cultivo, muestra.variable,
+                            String.valueOf(muestra.valor), "", "");
                 }
+                for (EventoAlerta evento : eventos) {
+                    escribirFila(writer, origen, "ALERTA", evento.fechaHora,
+                            String.valueOf(evento.torre), evento.cultivo, evento.variable,
+                            String.valueOf(evento.valor), evento.tipo + (evento.atendida ? " · ATENDIDA" : " · PENDIENTE"),
+                            evento.accion);
+                }
+                guardado = true;
+            } catch (Exception ignored) { }
+            final boolean resultado = guardado;
+            if (actividad != null) actividad.runOnUiThread(() -> {
+                if (!isAdded()) return;
+                Toast.makeText(actividad, resultado ? R.string.historial_exportacion_exitosa
+                        : R.string.historial_exportacion_error, Toast.LENGTH_LONG).show();
             });
-        } catch (java.util.concurrent.RejectedExecutionException ignored) { }
+        });
     }
 
     private void escribirFila(BufferedWriter writer, String... columnas) throws IOException {
@@ -300,16 +312,14 @@ public class HistorialFragment extends Fragment {
             return;
         }
         String[] unidades = getResources().getStringArray(R.array.historial_variable_unidades);
-        int posicion = spnVariableGrafico.getSelectedItemPosition();
-        if (posicion < 0 || unidades.length == 0) return;
-        int variable = Math.min(posicion, unidades.length - 1);
+        int variable = Math.min(spnVariableGrafico.getSelectedItemPosition(), unidades.length - 1);
         MedicionMuestra ultima = muestras.get(muestras.size() - 1);
         tvResumenMediciones.setText(getString(R.string.historial_grafico_resumen,
                 ultima.valor, unidades[variable], muestras.size()));
     }
 
     private String nombreCultivoLocalizado(PerfilCultivo perfil) {
-        if (perfil == null || perfil.clave == null) return "Cultivo";
+        if (perfil == null) return "Cultivo";
         switch (perfil.clave) {
             case "guia": return getString(R.string.cultivo_guia);
             case "lechuga": return getString(R.string.cultivo_lechuga);
@@ -401,13 +411,11 @@ public class HistorialFragment extends Fragment {
         StringBuilder texto = new StringBuilder();
         for (EventoAlerta alerta : alertas) {
             hayPendientes |= !alerta.atendida;
-            String variableTexto = alerta.variable == null ? "" : alerta.variable.replace('_', ' ').toUpperCase(Locale.getDefault());
-            String nivelTexto = alerta.nivel == null ? "" : alerta.nivel.toUpperCase(Locale.getDefault());
             texto.append(getString(R.string.historial_alerta_activa_formato,
                     alerta.torre,
                     nombreCultivoLocalizado(alerta.cultivo),
-                    variableTexto,
-                    nivelTexto,
+                    alerta.variable.replace('_', ' ').toUpperCase(Locale.getDefault()),
+                    alerta.nivel.toUpperCase(Locale.getDefault()),
                     alerta.valor,
                     alerta.accion,
                     getString(alerta.atendida ? R.string.historial_evento_atendida
@@ -423,35 +431,109 @@ public class HistorialFragment extends Fragment {
     }
 
     private void mostrarHistorialEventos(List<EventoAlerta> eventos) {
-        if (tvHistorialEventos == null || layoutHistorialEventos == null) return;
+        if (contenedorEventos == null || layoutHistorialEventos == null) return;
         boolean visible = actualizarVisibilidadHistorial();
         if (!visible) return;
+
+        contenedorEventos.removeAllViews();
         if (eventos == null || eventos.isEmpty()) {
-            tvHistorialEventos.setText(R.string.historial_eventos_vacio);
+            TextView vacio = new TextView(requireContext());
+            vacio.setText(R.string.historial_eventos_vacio);
+            vacio.setTextColor(requireContext().getColor(R.color.texto_secundario));
+            vacio.setTextSize(13);
+            contenedorEventos.addView(vacio);
             return;
         }
 
-        StringBuilder texto = new StringBuilder();
-        for (EventoAlerta evento : eventos) {
-            String variableTexto = evento.variable == null ? "" : evento.variable.replace('_', ' ').toUpperCase(Locale.getDefault());
-            String nivelTexto = evento.nivel == null ? "" : evento.nivel.toUpperCase(Locale.getDefault());
-            texto.append(getString(R.string.historial_evento_formato,
-                    evento.fechaHora,
-                    evento.torre,
-                    nombreCultivoLocalizado(evento.cultivo),
-                    variableTexto + " · " + nivelTexto,
-                    evento.valor,
-                    getString(EventoAlerta.ACTIVA.equals(evento.tipo)
-                            ? R.string.historial_evento_activada : R.string.historial_evento_resuelta),
-                    getString(EventoAlerta.RESUELTA.equals(evento.tipo)
-                            ? R.string.historial_evento_cerrada
-                            : (evento.atendida ? R.string.historial_evento_atendida
-                            : R.string.historial_evento_pendiente))))
-                    .append('\n');
+        int limite = verTodosEventos ? eventos.size() : Math.min(EVENTOS_VISIBLES, eventos.size());
+        for (int i = 0; i < limite; i++) {
+            contenedorEventos.addView(crearFilaEvento(eventos.get(i)));
         }
-        tvHistorialEventos.setText(texto.toString().trim());
+        if (eventos.size() > EVENTOS_VISIBLES) {
+            contenedorEventos.addView(botonTexto(
+                    verTodosEventos ? R.string.historial_ver_menos : R.string.historial_ver_mas,
+                    v -> {
+                        verTodosEventos = !verTodosEventos;
+                        mostrarHistorialEventos(eventosExportables);
+                    }));
+        }
     }
 
+    private View crearFilaEvento(EventoAlerta e) {
+        Context ctx = requireContext();
+        boolean activada = EventoAlerta.ACTIVA.equals(e.tipo);
+        boolean resuelta = EventoAlerta.RESUELTA.equals(e.tipo);
+
+        LinearLayout fila = new LinearLayout(ctx);
+        fila.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout cuerpo = new LinearLayout(ctx);
+        cuerpo.setOrientation(LinearLayout.HORIZONTAL);
+        cuerpo.setPadding(0, aPx(10), 0, aPx(10));
+
+        // Punto de color: rojo si se activó, verde si se resolvió.
+        android.graphics.drawable.GradientDrawable circulo = new android.graphics.drawable.GradientDrawable();
+        circulo.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        circulo.setColor(ctx.getColor(activada ? R.color.alerta_error : R.color.alerta_ok));
+        View punto = new View(ctx);
+        punto.setBackground(circulo);
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(aPx(10), aPx(10));
+        pp.setMargins(0, aPx(5), aPx(12), 0);
+        cuerpo.addView(punto, pp);
+
+        LinearLayout textos = new LinearLayout(ctx);
+        textos.setOrientation(LinearLayout.VERTICAL);
+
+        TextView titulo = new TextView(ctx);
+        titulo.setText(nombreVariable(e.variable) + " · " + nombreNivel(e.nivel)
+                + " (" + String.format(Locale.getDefault(), "%.1f", e.valor) + ")");
+        titulo.setTextColor(ctx.getColor(R.color.texto_principal));
+        titulo.setTextSize(14);
+        titulo.setTypeface(null, android.graphics.Typeface.BOLD);
+
+        TextView detalle = new TextView(ctx);
+        detalle.setText(getString(R.string.formato_torre_cultivo, e.torre, nombreCultivoLocalizado(e.cultivo))
+                + " · " + e.fechaHora);
+        detalle.setTextColor(ctx.getColor(R.color.texto_secundario));
+        detalle.setTextSize(12);
+
+        boolean pendiente = activada && !e.atendida;
+        TextView estado = new TextView(ctx);
+        estado.setText(getString(activada ? R.string.historial_evento_activada
+                : R.string.historial_evento_resuelta)
+                + " · " + getString(resuelta ? R.string.historial_evento_cerrada
+                : (e.atendida ? R.string.historial_evento_atendida : R.string.historial_evento_pendiente)));
+        estado.setTextColor(ctx.getColor(pendiente ? R.color.alerta_error : R.color.texto_terciario));
+        estado.setTextSize(12);
+
+        textos.addView(titulo);
+        textos.addView(detalle);
+        textos.addView(estado);
+        cuerpo.addView(textos);
+        fila.addView(cuerpo);
+
+        View divisor = new View(ctx);
+        divisor.setBackgroundColor(ctx.getColor(R.color.divisor));
+        fila.addView(divisor, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, aPx(1)));
+        return fila;
+    }
+
+    private String nombreVariable(String clave) {
+        String[] claves = getResources().getStringArray(R.array.historial_variable_claves);
+        String[] nombres = getResources().getStringArray(R.array.historial_variable_nombres);
+        for (int i = 0; i < claves.length && i < nombres.length; i++) {
+            if (claves[i].equals(clave)) return nombres[i];
+        }
+        return clave == null ? "" : clave.replace('_', ' ');
+    }
+
+    private String nombreNivel(String nivel) {
+        if ("critico".equals(nivel)) return getString(R.string.nivel_alerta_critico);
+        if ("bajo".equals(nivel)) return getString(R.string.nivel_alerta_bajo);
+        if ("alto".equals(nivel)) return getString(R.string.nivel_alerta_alto);
+        return nivel == null ? "" : nivel;
+    }
     private boolean actualizarVisibilidadHistorial() {
         boolean visible = esModoDemo || (esModoAdmin && viewModel.esSimulador()) || datosRealesDisponibles;
         if (layoutHistorialEventos != null) {
@@ -464,21 +546,116 @@ public class HistorialFragment extends Fragment {
     }
 
     private void mostrarObservacionesGuardadas(List<ComentarioUsuario> comentarios, String usuarioActual) {
-        if (comentarios == null || comentarios.isEmpty()) {
-            tvObservacionesGuardadas.setText(R.string.historial_sin_observaciones);
-            return;
-        }
-
-        StringBuilder texto = new StringBuilder();
-        for (ComentarioUsuario comentario : comentarios) {
-            if (esModoAdmin || usuarioActual.equals(comentario.usuario)) {
-                texto.append(getString(R.string.historial_observacion_formato,
-                        comentario.fechaHora, comentario.torre, comentario.mensaje))
-                        .append('\n');
+        contenedorObservaciones.removeAllViews();
+        int mostradas = 0;
+        if (comentarios != null) {
+            for (ComentarioUsuario c : comentarios) {
+                boolean esAutor = usuarioActual.equals(c.usuario);
+                if (!esModoAdmin && !esAutor) continue;
+                contenedorObservaciones.addView(crearItemObservacion(c, esAutor));
+                mostradas++;
             }
         }
-        tvObservacionesGuardadas.setText(texto.length() == 0
-                ? getString(R.string.historial_sin_observaciones)
-                : texto.toString().trim());
+        if (mostradas == 0) {
+            TextView vacio = new TextView(requireContext());
+            vacio.setText(esModoAdmin ? R.string.historial_sin_observaciones_admin : R.string.historial_sin_observaciones);            vacio.setTextColor(requireContext().getColor(R.color.texto_secundario));
+            vacio.setTextSize(13);
+            contenedorObservaciones.addView(vacio);
+        }
+    }
+
+    private View crearItemObservacion(ComentarioUsuario c, boolean esAutor) {
+        Context ctx = requireContext();
+        LinearLayout item = new LinearLayout(ctx);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setPadding(0, aPx(8), 0, aPx(8));
+
+        String detalle = getString(R.string.historial_observacion_formato, c.fechaHora, c.torre, c.mensaje);
+        if (esModoAdmin && !esAutor) detalle = c.usuario + " · " + detalle;
+        if (c.editado) detalle += " " + getString(R.string.obs_editada);
+
+        TextView texto = new TextView(ctx);
+        texto.setText(detalle);
+        texto.setTextColor(ctx.getColor(R.color.texto_secundario));
+        texto.setTextSize(13);
+        item.addView(texto);
+
+        // Editar: solo el autor. Eliminar: el autor o un admin.
+        if (c.id != null && (esAutor || esModoAdmin)) {
+            LinearLayout acciones = new LinearLayout(ctx);
+            acciones.setOrientation(LinearLayout.HORIZONTAL);
+            if (esAutor) {
+                acciones.addView(botonTexto(R.string.obs_editar, v -> mostrarEditarObservacion(c)));
+            }
+            acciones.addView(botonTexto(R.string.obs_eliminar, v -> confirmarEliminarObservacion(c)));
+            item.addView(acciones);
+        }
+
+        View divisor = new View(ctx);
+        divisor.setBackgroundColor(ctx.getColor(R.color.divisor));
+        item.addView(divisor, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, aPx(1)));
+        return item;
+    }
+
+    private MaterialButton botonTexto(int textoRes, View.OnClickListener accion) {
+        MaterialButton boton = new MaterialButton(requireContext(), null, android.R.attr.borderlessButtonStyle);
+        boton.setText(textoRes);
+        boton.setOnClickListener(accion);
+        return boton;
+    }
+
+    private void mostrarEditarObservacion(ComentarioUsuario c) {
+        Context ctx = requireContext();
+        EditText campo = new EditText(ctx);
+        campo.setText(c.mensaje);
+        campo.setSelection(campo.getText().length());
+        campo.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        LinearLayout contenedor = new LinearLayout(ctx);
+        contenedor.setPadding(aPx(20), aPx(8), aPx(20), 0);
+        contenedor.addView(campo, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        String exito = getString(R.string.obs_actualizada);
+        AlertDialog dialogo = new AlertDialog.Builder(ctx)
+                .setTitle(R.string.obs_editar_titulo)
+                .setView(contenedor)
+                .setNegativeButton(R.string.accion_cancelar, null)
+                .setPositiveButton(R.string.accion_guardar, null)
+                .create();
+        dialogo.setOnShowListener(i -> dialogo.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String nuevo = campo.getText().toString().trim();
+                    if (nuevo.isEmpty()) {
+                        Toast.makeText(ctx, R.string.mensaje_escribe_observacion, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    dialogo.dismiss();
+                    viewModel.actualizarComentario(c.id, nuevo, error -> avisar(error == null ? exito : error));
+                }));
+        dialogo.show();
+    }
+
+    private void confirmarEliminarObservacion(ComentarioUsuario c) {
+        String exito = getString(R.string.obs_eliminada);
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.obs_eliminar_titulo)
+                .setMessage(R.string.obs_confirmar_eliminar)
+                .setNegativeButton(R.string.accion_cancelar, null)
+                .setPositiveButton(R.string.accion_confirmar, (d, w) ->
+                        viewModel.eliminarComentario(c.id, error -> avisar(error == null ? exito : error)))
+                .show();
+    }
+
+    /** El callback del ViewModel llega desde un hilo secundario. */
+    private void avisar(String mensaje) {
+        Activity actividad = getActivity();
+        if (actividad == null) return;
+        actividad.runOnUiThread(() -> Toast.makeText(actividad, mensaje, Toast.LENGTH_SHORT).show());
+    }
+
+    private int aPx(float dp) {
+        return Math.round(dp * getResources().getDisplayMetrics().density);
     }
 }

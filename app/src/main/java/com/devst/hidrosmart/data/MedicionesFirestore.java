@@ -18,7 +18,13 @@ import java.util.concurrent.TimeUnit;
 
 public final class MedicionesFirestore implements HistorialMedicionesDataSource {
     private static final String TAG = "MedicionesFirestore";
-    private static final String COLECCION = "mediciones";
+    private final String coleccion;
+
+    public MedicionesFirestore(String coleccion) 
+    {
+        this.coleccion = coleccion;
+    }
+    
     private static final long INTERVALO_GUARDADO_MILLIS = 5L * 60L * 1000L;
     private static final long RETENCION_MILLIS = 24L * 60L * 60L * 1000L;
     private static final long REINTENTO_CARGA_MILLIS = 60L * 1000L;
@@ -68,7 +74,7 @@ public final class MedicionesFirestore implements HistorialMedicionesDataSource 
             Long ultima = ultimaEscritura.get(torre);
             if (ultima == null || p.fecha - ultima >= INTERVALO_GUARDADO_MILLIS) {
                 if (lote == null) lote = db.batch();
-                lote.set(db.collection(COLECCION).document(), aMapa(torre, p));
+                lote.set(db.collection(coleccion).document(), aMapa(torre, p));
                 ultimaEscritura.put(torre, p.fecha);
             }
         }
@@ -115,7 +121,7 @@ public final class MedicionesFirestore implements HistorialMedicionesDataSource 
         if (ahora - ultimoIntentoCarga < REINTENTO_CARGA_MILLIS) return;
         ultimoIntentoCarga = ahora;
         try {
-            QuerySnapshot resultado = Tasks.await(db.collection(COLECCION)
+            QuerySnapshot resultado = Tasks.await(db.collection(coleccion)
                     .whereGreaterThanOrEqualTo("fechaMillis", ahora - RETENCION_MILLIS)
                     .orderBy("fechaMillis").get(), TIMEOUT_SEGUNDOS, TimeUnit.SECONDS);
             for (DocumentSnapshot doc : resultado.getDocuments()) {

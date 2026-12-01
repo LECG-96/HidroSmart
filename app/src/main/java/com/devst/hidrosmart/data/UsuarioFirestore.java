@@ -167,42 +167,6 @@ import java.util.concurrent.TimeoutException;
             esperar(doc.getReference().update("activo", activo));
         }
 
-        @Override
-        public void eliminarUsuario(String nombre) {
-            String nombreNormalizado = normalizarNombre(nombre);
-
-            if (nombreNormalizado.isEmpty()) {
-                throw new IllegalArgumentException("Nombre de usuario inválido.");
-            }
-
-            FirebaseUser actual = auth.getCurrentUser();
-            if (actual == null) {
-                throw new IllegalStateException("No hay una sesión activa.");
-            }
-
-            if (actual.getEmail() != null
-                    && actual.getEmail().equalsIgnoreCase(correo(nombreNormalizado))) {
-                throw new IllegalStateException("No puedes eliminar tu propia cuenta.");
-            }
-
-            // 1. Buscar el documento del usuario en Firestore
-            DocumentSnapshot doc = documentoDe(nombreNormalizado);
-            if (doc == null) {
-                throw new IllegalArgumentException("No se encontró la cuenta.");
-            }
-
-            // 2. Evitar borrar al último administrador activo
-            if (ROL_ADMIN.equals(doc.getString("rol"))
-                    && Boolean.TRUE.equals(doc.getBoolean("activo"))
-                    && contarAdministradoresActivos() <= 1) {
-                throw new IllegalStateException("Debe quedar al menos un administrador activo.");
-            }
-
-            // 3. Eliminar el documento de Firestore (permitido por tus reglas actuales)
-            esperar(doc.getReference().delete());
-        }
-
-
         // ---- Auxiliares ----
 
         /** Perfil de la cuenta: por UID si es la sesión actual, por consulta si no (solo admin). */
@@ -274,8 +238,8 @@ import java.util.concurrent.TimeoutException;
             return new IllegalStateException(mensaje == null ? "Error de servidor." : mensaje, causa);
         }
 
-        private static String correo(String nombreNormalizado) {
-            return nombreNormalizado + DOMINIO;
+        private static String correo(String entrada) {
+            return entrada.contains("@") ? entrada : entrada + DOMINIO;
         }
 
         private static String normalizarNombre(String nombre) {
@@ -283,8 +247,11 @@ import java.util.concurrent.TimeoutException;
         }
 
         private static void validarCuenta(String nombre, String contrasena, String rol) {
-            if (nombre.length() < 3 || nombre.length() > 32 || !nombre.matches("[a-z0-9._-]+")) {
-                throw new IllegalArgumentException("Usa un nombre de 3 a 32 caracteres: letras, números, punto, guion o guion bajo.");
+            if (nombre.length() < 3 || nombre.length() > 64 || !nombre.matches("[a-z0-9._@+-]+")) {
+                throw new IllegalArgumentException("Usa un usuario o un correo válido.");
+            }
+            if (nombre.contains("@") && !android.util.Patterns.EMAIL_ADDRESS.matcher(nombre).matches()) {
+                throw new IllegalArgumentException("El correo ingresado no es válido.");
             }
             validarContrasena(contrasena);
             if (!ROL_ADMIN.equals(rol) && !ROL_USER.equals(rol)) {
