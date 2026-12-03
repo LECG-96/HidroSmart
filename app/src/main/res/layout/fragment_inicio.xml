@@ -315,15 +315,29 @@
                 app:strokeColor="@color/divisor"
                 app:strokeWidth="1dp">
 
-                <TextView
-                    android:id="@+id/tvAlertas"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:lineSpacingExtra="3dp"
-                    android:padding="@dimen/screen_padding"
-                    android:text="@string/alertas_todas_ok"
-                    android:textColor="@color/alerta_ok"
-                    android:textSize="13sp" />
+                    android:orientation="vertical"
+                    android:padding="@dimen/screen_padding">
+
+                    <TextView
+                        android:id="@+id/tvAlertas"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:lineSpacingExtra="3dp"
+                        android:text="@string/alertas_todas_ok"
+                        android:textColor="@color/alerta_ok"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:id="@+id/contenedorAlertasInicio"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone" />
+                </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
             </LinearLayout>

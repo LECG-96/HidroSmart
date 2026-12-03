@@ -87,6 +87,13 @@
                     android:textColor="@color/texto_secundario"
                     android:textSize="14sp" />
 
+                <LinearLayout
+                    android:id="@+id/contenedorAlertasActivas"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnAtenderAlertas"
                     style="?attr/materialButtonOutlinedStyle"

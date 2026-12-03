@@ -86,7 +86,7 @@
     <string name="usuarios_menu_activar">Reactivar cuenta</string>
     <string name="usuarios_confirmar_desactivar">¿Desactivar el acceso de %1$s?</string>
     <string name="usuarios_confirmar_activar">¿Reactivar el acceso de %1$s?</string>
-    <string name="usuarios_error_nombre">Usa 3–32 caracteres: letras, números, punto, guion o guion bajo.</string>
+    <string name="usuarios_error_nombre">Usa de 3 a 32 caracteres, sin tildes, espacios numeros o guiones</string>
     <string name="usuarios_error_clave">La contraseña debe tener al menos 8 caracteres.</string>
     <string name="usuarios_error_confirmar_clave">Las contraseñas no coinciden.</string>
     <string name="usuarios_error_duplicado">Ya existe una cuenta con ese nombre.</string>
@@ -341,4 +341,75 @@
     <string name="mensaje_selecciona_torre">Selecciona una torre</string>
     <string name="formato_observacion_guardada">✓ Observación guardada para %1$s:\n\"%2$s\"</string>
     <string name="mensaje_observacion_enviada">Observación guardada</string>
+
+    <string name="diario_titulo">Diario del huerto</string>
+    <string name="diario_subtitulo">Notas guardadas en este dispositivo (funcionan sin internet)</string>
+    <string name="diario_vacio">Aún no hay entradas. Crea la primera.</string>
+    <string name="diario_nueva">Nueva entrada</string>
+    <string name="diario_editar">Editar</string>
+    <string name="diario_eliminar">Eliminar</string>
+    <string name="diario_volver">Volver</string>
+    <string name="diario_guardar">Guardar</string>
+    <string name="diario_hint_titulo">Título</string>
+    <string name="diario_hint_texto">Detalle</string>
+    <string name="diario_tipo">Tipo de actividad</string>
+    <string name="diario_tipo_riego">Riego</string>
+    <string name="diario_tipo_poda">Poda</string>
+    <string name="diario_tipo_cosecha">Cosecha</string>
+    <string name="diario_calificacion">Salud del cultivo</string>
+    <string name="diario_guardada">Entrada guardada</string>
+    <string name="diario_eliminada">Entrada eliminada</string>
+    <string name="diario_eliminar_titulo">Eliminar entrada</string>
+    <string name="diario_eliminar_msg">¿Eliminar \"%1$s\"? Esta acción no se puede deshacer.</string>
+    <string name="diario_error_titulo">El título debe tener entre 3 y 60 caracteres</string>
+    <string name="diario_error_texto">El detalle debe tener entre 5 y 500 caracteres</string>
+    <string name="diario_error_calificacion">Selecciona una calificación de 1 a 5</string>
+    <string name="diario_error_tipo">Selecciona un tipo de actividad</string>
+    <string name="diario_error_guardar">No se pudo guardar. Intenta de nuevo</string>
+    <string name="diario_error_leer">No se pudieron cargar las entradas</string>
+    <string name="diario_abrir">Diario del huerto</string>
+
+    <string name="diario_luz_pendiente">Midiendo luz ambiente…</string>
+    <string name="diario_luz_valor">Luz ambiente: %1$.0f lx</string>
+    <string name="diario_luz_no_disponible">Sensor de luz no disponible en este dispositivo</string>
+    <string name="diario_capturar_ubicacion">Capturar ubicación (GPS)</string>
+    <string name="diario_sin_ubicacion">Sin ubicación</string>
+    <string name="diario_permiso_denegado">Permiso de ubicación denegado</string>
+    <string name="diario_gps_apagado">Activa la ubicación del dispositivo</string>
+    <string name="diario_ubicacion_error">No se pudo obtener la ubicación</string>
+    <string name="diario_ver_mapa">Ver mapa</string>
+    <string name="mapa_titulo">Mapa del huerto</string>
+    <string name="mapa_sin_entradas">Aún no hay entradas con ubicación</string>
+    <string name="diario_tomar_foto">Tomar foto</string>
+    <string name="diario_galeria">Galería</string>
+    <string name="diario_foto_desc">Foto del cultivo</string>
+    <string name="diario_error_foto">No se pudo cargar la foto</string>
+    <string name="diario_sin_camara">No hay una cámara disponible</string>
+    <string name="diario_compartir">Compartir</string>
+    <string name="diario_compartir_formato">Diario del huerto\n%1$s (%2$s, %3$s)\nSalud del cultivo: %4$d/5\n%5$s</string>
+    <string name="error_sin_app">No hay una aplicación para realizar esta acción</string>
+    <string name="mapa_abrir_externo">Abrir en app de mapas</string>
+    <string name="ajustes_soporte_llamar">Llamar a soporte</string>
+    <string name="ajustes_soporte_correo">Escribir a soporte</string>
+    <string name="ajustes_guia_web">Guía de cultivo hidropónico</string>
+    <string name="soporte_telefono">+56222000000</string>
+    <string name="soporte_correo">soporte@hidrosmart.app</string>
+    <string name="soporte_asunto">Consulta HidroSmart</string>
+    <string name="guia_url">https://es.wikipedia.org/wiki/Hidropon%C3%ADa</string>
+    <string name="diario_res_entradas">Entradas</string>
+    <string name="diario_res_fotos">Con foto</string>
+    <string name="diario_res_ubicacion">Con GPS</string>
+    <string name="diario_res_salud">Salud prom.</string>
+    <string name="alertas_ver_todas">Ver todas (%1$d)</string>
+    <string name="alertas_ver_menos">Ver menos</string>
+    <string name="historial_alerta_detalle_formato">Torre %1$d · %2$s · %3$s</string>
+    <string name="alertas_resumen">Parámetros fuera de rango: %1$d</string>
+    <string name="alerta_modo_auto">Automática</string>
+    <string name="alerta_modo_manual">Acción manual requerida</string>
+    <string name="alerta_fila_detalle">%1$s · %2$s</string>
+    <string name="ajustes_herramientas">Herramientas</string>
+    <string name="ajustes_soporte">Soporte</string>
+
+
+
 </resources>

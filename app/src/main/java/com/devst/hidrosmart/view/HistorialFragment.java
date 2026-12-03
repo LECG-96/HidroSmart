@@ -16,6 +16,8 @@ import android.content.ContentResolver;
 import android.app.Activity;
 import android.content.Context;
 import android.text.InputType;
+import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -33,6 +35,7 @@ import com.devst.hidrosmart.modelo.HuertoSnapshot;
 import com.devst.hidrosmart.modelo.MedicionMuestra;
 import com.devst.hidrosmart.modelo.PerfilCultivo;
 import com.devst.hidrosmart.viewmodel.HuertoViewModel;
+import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,6 +60,9 @@ public class HistorialFragment extends Fragment {
     private Button btnEnviarComentario;
     private TextView tvEstadoConexion;
     private TextView tvAlertasReales;
+    private LinearLayout contenedorAlertasActivas;
+    private boolean verTodasAlertas = false;
+    private static final int ALERTAS_VISIBLES = 3;
     private LinearLayout contenedorObservaciones;
     private LinearLayout contenedorEventos;
     private static final int EVENTOS_VISIBLES = 5;
@@ -107,6 +113,7 @@ public class HistorialFragment extends Fragment {
         btnEnviarComentario = view.findViewById(R.id.btnEnviarComentario);
         tvEstadoConexion = view.findViewById(R.id.tvEstadoConexion);
         tvAlertasReales = view.findViewById(R.id.tvAlertasReales);
+        contenedorAlertasActivas = view.findViewById(R.id.contenedorAlertasActivas);
         contenedorObservaciones = view.findViewById(R.id.contenedorObservaciones);
         tvTituloObservaciones = view.findViewById(R.id.tvTituloObservaciones);
         contenedorEventos = view.findViewById(R.id.contenedorEventos);        layoutHistorialEventos = view.findViewById(R.id.layoutHistorialEventos);
@@ -386,6 +393,8 @@ public class HistorialFragment extends Fragment {
     private void actualizarAlertasReales() {
         if (tvAlertasReales == null || viewModel == null) return;
         if (!esModoDemo && !(esModoAdmin && viewModel.esSimulador()) && !datosRealesDisponibles) {
+            tvAlertasReales.setVisibility(View.VISIBLE);
+            if (contenedorAlertasActivas != null) contenedorAlertasActivas.setVisibility(View.GONE);
             tvAlertasReales.setText(conectadoReal
                     ? R.string.historial_alertas_esperando_datos
                     : R.string.historial_alertas_sin_conexion);
@@ -396,33 +405,42 @@ public class HistorialFragment extends Fragment {
     }
 
     private void mostrarAlertasActivas(List<EventoAlerta> alertas) {
-        if (tvAlertasReales == null) return;
+        if (tvAlertasReales == null || contenedorAlertasActivas == null) return;
         if (!esModoDemo && !(esModoAdmin && viewModel.esSimulador()) && !datosRealesDisponibles) {
             actualizarAlertasReales();
             return;
         }
+        contenedorAlertasActivas.removeAllViews();
         if (alertas == null || alertas.isEmpty()) {
+            contenedorAlertasActivas.setVisibility(View.GONE);
+            tvAlertasReales.setVisibility(View.VISIBLE);
             tvAlertasReales.setText(R.string.historial_alertas_vacias);
             btnAtenderAlertas.setVisibility(View.GONE);
             return;
         }
+        tvAlertasReales.setVisibility(View.GONE);
+        contenedorAlertasActivas.setVisibility(View.VISIBLE);
 
         boolean hayPendientes = false;
-        StringBuilder texto = new StringBuilder();
-        for (EventoAlerta alerta : alertas) {
-            hayPendientes |= !alerta.atendida;
-            texto.append(getString(R.string.historial_alerta_activa_formato,
-                    alerta.torre,
-                    nombreCultivoLocalizado(alerta.cultivo),
-                    alerta.variable.replace('_', ' ').toUpperCase(Locale.getDefault()),
-                    alerta.nivel.toUpperCase(Locale.getDefault()),
-                    alerta.valor,
-                    alerta.accion,
-                    getString(alerta.atendida ? R.string.historial_evento_atendida
-                            : R.string.historial_evento_pendiente)))
-                    .append('\n');
+        for (EventoAlerta alerta : alertas) hayPendientes |= !alerta.atendida;
+
+        int total = alertas.size();
+        int limite = verTodasAlertas ? total : Math.min(ALERTAS_VISIBLES, total);
+        for (int i = 0; i < limite; i++) {
+            contenedorAlertasActivas.addView(crearFilaAlerta(alertas.get(i)));
         }
-        tvAlertasReales.setText(texto.toString().trim());
+        if (total > ALERTAS_VISIBLES) {
+            MaterialButton verMas = new MaterialButton(requireContext(), null,
+                    com.google.android.material.R.attr.materialButtonOutlinedStyle);
+            verMas.setText(verTodasAlertas ? getString(R.string.alertas_ver_menos)
+                    : getString(R.string.alertas_ver_todas, total));
+            verMas.setOnClickListener(v -> {
+                verTodasAlertas = !verTodasAlertas;
+                mostrarAlertasActivas(alertas);
+            });
+            contenedorAlertasActivas.addView(verMas);
+        }
+
         btnAtenderAlertas.setVisibility(View.VISIBLE);
         btnAtenderAlertas.setEnabled(hayPendientes);
         btnAtenderAlertas.setText(hayPendientes
@@ -430,6 +448,57 @@ public class HistorialFragment extends Fragment {
                 : R.string.historial_alertas_revisadas);
     }
 
+    private View crearFilaAlerta(EventoAlerta alerta) {
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout fila = new LinearLayout(requireContext());
+        fila.setOrientation(LinearLayout.HORIZONTAL);
+        fila.setPadding(0, Math.round(8 * d), 0, Math.round(8 * d));
+
+        View punto = new View(requireContext());
+        GradientDrawable fondo = new GradientDrawable();
+        fondo.setShape(GradientDrawable.OVAL);
+        fondo.setColor(requireContext().getColor(
+                alerta.atendida ? R.color.alerta_ok : R.color.alerta_error));
+        punto.setBackground(fondo);
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(
+                Math.round(10 * d), Math.round(10 * d));
+        pp.topMargin = Math.round(5 * d);
+        pp.setMarginEnd(Math.round(10 * d));
+        fila.addView(punto, pp);
+
+        LinearLayout textos = new LinearLayout(requireContext());
+        textos.setOrientation(LinearLayout.VERTICAL);
+
+        TextView titulo = new TextView(requireContext());
+        titulo.setText(String.format(Locale.getDefault(), "%s · %s (%.1f)",
+                alerta.variable.replace('_', ' ').toUpperCase(Locale.getDefault()),
+                alerta.nivel.toUpperCase(Locale.getDefault()), alerta.valor));
+        titulo.setTextColor(requireContext().getColor(R.color.texto_principal));
+        titulo.setTextSize(14);
+        titulo.setTypeface(null, android.graphics.Typeface.BOLD);
+
+        TextView detalle = new TextView(requireContext());
+        detalle.setText(getString(R.string.historial_alerta_detalle_formato,
+                alerta.torre, nombreCultivoLocalizado(alerta.cultivo),
+                getString(alerta.atendida ? R.string.historial_evento_atendida
+                        : R.string.historial_evento_pendiente)));
+        detalle.setTextColor(requireContext().getColor(R.color.texto_secundario));
+        detalle.setTextSize(12);
+
+        TextView accion = new TextView(requireContext());
+        accion.setText(alerta.accion);
+        accion.setTextColor(requireContext().getColor(R.color.texto_terciario));
+        accion.setTextSize(12);
+        accion.setMaxLines(2);
+        accion.setEllipsize(TextUtils.TruncateAt.END);
+
+        textos.addView(titulo);
+        textos.addView(detalle);
+        textos.addView(accion);
+        fila.addView(textos, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        return fila;
+    }
     private void mostrarHistorialEventos(List<EventoAlerta> eventos) {
         if (contenedorEventos == null || layoutHistorialEventos == null) return;
         boolean visible = actualizarVisibilidadHistorial();

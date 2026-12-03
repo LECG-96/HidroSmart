@@ -21,6 +21,8 @@ import com.devst.hidrosmart.data.HuertoDataSourceProvider;
 import com.devst.hidrosmart.modelo.UsuarioApp;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -203,10 +205,10 @@ public class GestionUsuariosActivity extends AppCompatActivity {
         formulario.setPadding(dp(8), dp(4), dp(8), 0);
         EditText nombre = campo(getString(R.string.usuarios_nombre), InputType.TYPE_CLASS_TEXT
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        EditText clave = campo(getString(R.string.usuarios_contrasena), InputType.TYPE_CLASS_TEXT
-                | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        EditText confirmarClave = campo(getString(R.string.usuarios_confirmar_contrasena), InputType.TYPE_CLASS_TEXT
-                | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        TextInputLayout tilClave = campoClave(getString(R.string.usuarios_contrasena));
+        TextInputLayout tilConfirmar = campoClave(getString(R.string.usuarios_confirmar_contrasena));
+        EditText clave = tilClave.getEditText();
+        EditText confirmarClave = tilConfirmar.getEditText();
         Spinner selectorRol = new Spinner(this);
         ArrayAdapter<String> adaptador = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item,
@@ -216,8 +218,8 @@ public class GestionUsuariosActivity extends AppCompatActivity {
         selectorRol.setContentDescription(getString(R.string.usuarios_rol));
         selectorRol.setPadding(dp(4), dp(8), dp(4), dp(8));
         formulario.addView(nombre);
-        formulario.addView(clave);
-        formulario.addView(confirmarClave);
+        formulario.addView(tilClave);
+        formulario.addView(tilConfirmar);
         formulario.addView(selectorRol);
 
         AlertDialog dialogo = new AlertDialog.Builder(this)
@@ -257,8 +259,6 @@ public class GestionUsuariosActivity extends AppCompatActivity {
         }));
         dialogo.show();
     }
-
-
 
     private void mostrarSelectorRol(UsuarioApp cuenta) {
         String[] roles = {getString(R.string.usuarios_rol_operador), getString(R.string.usuarios_rol_admin)};
@@ -303,6 +303,23 @@ public class GestionUsuariosActivity extends AppCompatActivity {
         campo.setSingleLine(true);
         campo.setPadding(dp(12), dp(12), dp(12), dp(12));
         return campo;
+    }
+
+    private TextInputLayout campoClave(String hint) {
+        TextInputLayout til = new TextInputLayout(this, null,
+                com.google.android.material.R.attr.textInputOutlinedStyle);
+        til.setHint(hint);
+        til.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
+        TextInputEditText et = new TextInputEditText(til.getContext());
+        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        et.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        til.addView(et, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8);
+        til.setLayoutParams(lp);
+        return til;
     }
 
     private boolean nombreValido(String nombre) {

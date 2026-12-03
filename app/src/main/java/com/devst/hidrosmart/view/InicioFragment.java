@@ -14,6 +14,8 @@ import android.widget.Button;
 import android.widget.Toast;
 import android.widget.EditText;
 import android.text.InputType;
+import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -30,9 +32,10 @@ import com.devst.hidrosmart.modelo.PerfilCultivo;
 import com.devst.hidrosmart.viewmodel.HuertoViewModel;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.button.MaterialButton;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Locale;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -44,6 +47,9 @@ public class InicioFragment extends Fragment {
     private TextView tvTempAire, tvHumedad, tvTempAgua, tvPh, tvEc, tvLux, tvNivel;
     private TextView tvRangoAire, tvRangoAgua, tvRangoPh, tvRangoEc;
     private TextView tvAlertas, tvLabelCultivo, tvBannerCorte;
+    private LinearLayout contenedorAlertasInicio;
+    private boolean verTodasAlertasInicio = false;
+    private static final int ALERTAS_VISIBLES = 3;
     private TextView tvAvisoSoloLectura, tvSinDatosReales;
     private LinearLayout layoutDatosHuerto;
     private Spinner spnCultivo;
@@ -109,6 +115,7 @@ public class InicioFragment extends Fragment {
         tvRangoEc = view.findViewById(R.id.tvRangoEc);
 
         tvAlertas = view.findViewById(R.id.tvAlertas);
+        contenedorAlertasInicio = view.findViewById(R.id.contenedorAlertasInicio);
         tvLabelCultivo = view.findViewById(R.id.tvLabelCultivo);
         tvAvisoSoloLectura = view.findViewById(R.id.tvAvisoSoloLectura);
         tvSinDatosReales = view.findViewById(R.id.tvSinDatosReales);
@@ -436,27 +443,7 @@ public class InicioFragment extends Fragment {
 
         viewModel.getHuertoActual().observe(getViewLifecycleOwner(), this::actualizarDatosHuerto);
 
-        viewModel.getAlertasActuales().observe(getViewLifecycleOwner(), alertas -> {
-            if (alertas == null || alertas.isEmpty()) {
-                tvAlertas.setText(getString(R.string.alertas_todas_ok));
-                tvAlertas.setTextColor(ContextCompat.getColor(requireContext(), R.color.alerta_ok));
-            } else {
-                StringBuilder sb = new StringBuilder();
-                for (Alerta a : alertas) {
-                    String sufijo = getString(a.automatica
-                            ? R.string.alerta_auto_sufijo
-                            : R.string.alerta_manual_sufijo);
-                    sb.append(String.format(Locale.getDefault(), getString(R.string.alerta_formato),
-                            formatearNombreVariable(a.variable),
-                            a.nivel.toUpperCase(Locale.getDefault()),
-                            a.valor,
-                            obtenerAccionAlerta(a),
-                            sufijo));
-                }
-                tvAlertas.setText(sb.toString().trim());
-                tvAlertas.setTextColor(ContextCompat.getColor(requireContext(), R.color.alerta_error));
-            }
-        });
+        viewModel.getAlertasActuales().observe(getViewLifecycleOwner(), this::mostrarAlertasInicio);
     }
 
     private void actualizarVisibilidadTelemetria(boolean hayDatosReales) {
@@ -554,6 +541,84 @@ public class InicioFragment extends Fragment {
         }
     }
 
+    private void mostrarAlertasInicio(List<Alerta> alertas) {
+        if (tvAlertas == null || contenedorAlertasInicio == null) return;
+        contenedorAlertasInicio.removeAllViews();
+        if (alertas == null || alertas.isEmpty()) {
+            contenedorAlertasInicio.setVisibility(View.GONE);
+            tvAlertas.setText(R.string.alertas_todas_ok);
+            tvAlertas.setTextColor(ContextCompat.getColor(requireContext(), R.color.alerta_ok));
+            return;
+        }
+        tvAlertas.setText(getString(R.string.alertas_resumen, alertas.size()));
+        tvAlertas.setTextColor(ContextCompat.getColor(requireContext(), R.color.alerta_error));
+        contenedorAlertasInicio.setVisibility(View.VISIBLE);
+
+        int total = alertas.size();
+        int limite = verTodasAlertasInicio ? total : Math.min(ALERTAS_VISIBLES, total);
+        for (int i = 0; i < limite; i++) {
+            contenedorAlertasInicio.addView(crearFilaAlertaInicio(alertas.get(i)));
+        }
+        if (total > ALERTAS_VISIBLES) {
+            MaterialButton verMas = new MaterialButton(requireContext(), null,
+                    com.google.android.material.R.attr.materialButtonOutlinedStyle);
+            verMas.setText(verTodasAlertasInicio ? getString(R.string.alertas_ver_menos)
+                    : getString(R.string.alertas_ver_todas, total));
+            verMas.setOnClickListener(v -> {
+                verTodasAlertasInicio = !verTodasAlertasInicio;
+                mostrarAlertasInicio(alertas);
+            });
+            contenedorAlertasInicio.addView(verMas);
+        }
+    }
+
+    private View crearFilaAlertaInicio(Alerta a) {
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout fila = new LinearLayout(requireContext());
+        fila.setOrientation(LinearLayout.HORIZONTAL);
+        fila.setPadding(0, Math.round(8 * d), 0, Math.round(8 * d));
+
+        View punto = new View(requireContext());
+        GradientDrawable fondo = new GradientDrawable();
+        fondo.setShape(GradientDrawable.OVAL);
+        fondo.setColor(ContextCompat.getColor(requireContext(), R.color.alerta_error));
+        punto.setBackground(fondo);
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(
+                Math.round(10 * d), Math.round(10 * d));
+        pp.topMargin = Math.round(5 * d);
+        pp.setMarginEnd(Math.round(10 * d));
+        fila.addView(punto, pp);
+
+        LinearLayout textos = new LinearLayout(requireContext());
+        textos.setOrientation(LinearLayout.VERTICAL);
+
+        TextView titulo = new TextView(requireContext());
+        titulo.setText(String.format(Locale.getDefault(), "%s · %s (%.1f)",
+                formatearNombreVariable(a.variable),
+                a.nivel.toUpperCase(Locale.getDefault()), a.valor));
+        titulo.setTextColor(ContextCompat.getColor(requireContext(), R.color.texto_principal));
+        titulo.setTextSize(14);
+        titulo.setTypeface(null, android.graphics.Typeface.BOLD);
+
+        TextView accion = new TextView(requireContext());
+        accion.setText(obtenerAccionAlerta(a));
+        accion.setTextColor(ContextCompat.getColor(requireContext(), R.color.texto_secundario));
+        accion.setTextSize(12);
+        accion.setMaxLines(2);
+        accion.setEllipsize(TextUtils.TruncateAt.END);
+
+        TextView modo = new TextView(requireContext());
+        modo.setText(a.automatica ? R.string.alerta_modo_auto : R.string.alerta_modo_manual);
+        modo.setTextColor(ContextCompat.getColor(requireContext(), R.color.texto_terciario));
+        modo.setTextSize(12);
+
+        textos.addView(titulo);
+        textos.addView(accion);
+        textos.addView(modo);
+        fila.addView(textos, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        return fila;
+    }
     private String obtenerAccionAlerta(Alerta alerta) {
         switch (alerta.getClave()) {
             case "temp_ambiente_alta": return getString(R.string.accion_temp_aire_alta);
